@@ -9,6 +9,7 @@ import Caisse from './pages/Caisse'
 import Admin from './pages/Admin'
 import Layout from './components/Layout'
 import { tokenIsValid } from './api'
+import TableauDeBord from './pages/TableauDeBord'
 
 export const AuthCtx = createContext(null)
 export const SalonCtx = createContext(null)
@@ -65,6 +66,7 @@ export default function App() {
               <Route path="/" element={salon ? <Navigate to="/vente" replace /> : <Navigate to="/salons" replace />} />
               <Route path="/vente" element={<SaisieVente />} />
               <Route path="/recap" element={<Recap />} />
+              <Route path="/bilan" element={<TableauDeBord />} />
               <Route path="/stocks" element={<Stocks />} />
               <Route path="/caisse" element={<Caisse />} />
               <Route path="/admin" element={<Admin />} />

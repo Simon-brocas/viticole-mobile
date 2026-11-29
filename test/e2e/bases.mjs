@@ -101,6 +101,25 @@ export function baseUnGeste() {
   return d.export()
 }
 
+/** Deux jours de ventes à différentes heures, une dégustation et un offert. */
+export function baseBilan() {
+  const d = nouvelleBase()
+  const today = ops.localDate()
+  const hier = ops.localDate(new Date(Date.now() - 864e5))
+  const s = ops.createSalon(d, { nom: 'Salon des vins', lieu: 'Tours' }).id
+  const ids = articles(d, s, [['Chinon rouge', 10, '', 100], ['Crémant de Loire', 15, '', 100], ['Jus de raisin', 3, '', 100]])
+  const v = (date, heure, items) => ops.ajouterVente(d, s, { date, heure, mode_paiement: 'CB', items })
+  v(hier, '10:10', [{ produit_id: ids['Chinon rouge'], quantite: 2 }])
+  v(hier, '16:20', [{ produit_id: ids['Crémant de Loire'], quantite: 2 }, { produit_id: ids['Jus de raisin'], quantite: 2 }])
+  v(today, '16:45', [{ produit_id: ids['Crémant de Loire'], quantite: 1 }])
+  v(today, '11:30', [{ produit_id: ids['Jus de raisin'], quantite: 5 }])
+  ops.ajouterVente(d, s, { date: today, heure: '12:00', items: [
+    { produit_id: ids['Chinon rouge'], quantite: 1, type_quantite: 'degustation' },
+    { produit_id: ids['Jus de raisin'], quantite: 2, type_quantite: 'offert' }] })
+  ops.createSalon(d, { nom: 'Salon vide' })
+  return d.export()
+}
+
 /** Cinq articles en trois catégories (+ un sans), un déjà sous le seuil. */
 export function baseCategories() {
   const d = nouvelleBase()

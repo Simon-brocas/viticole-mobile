@@ -11,6 +11,7 @@ import { reconcilierPanier } from '../src/utils/panier.js'
 import { prixArrondis } from '../src/utils/remise.js'
 import { libelleVersion } from '../src/utils/version.js'
 import { lirePreferencesRetour, SON_SUCCES, SON_REFUS } from '../src/utils/retour.js'
+import { heureForte, classerArticles, plageHeure, pourcent } from '../src/utils/bilan.js'
 import { tauxDesTickets, resumeArticles, enTetesTickets, ligneTicket, totauxTickets } from '../src/utils/tickets-excel.js'
 import { horodatageUtc, rappelJourPasse, rappelFinDeJournee, texteDernierExport } from '../src/utils/sauvegarde.js'
 import { zTexte, detailArticle, dateLongue } from '../src/utils/z.js'
@@ -1002,6 +1003,53 @@ console.log('— Export Excel : onglet Tickets')
   const vide = new ExcelJS.Workbook()
   await vide.xlsx.load(await buildWorkbook({ ...ops.getExportData(d, s), tickets: [] }))
   ok(vide.getWorksheet('Tickets').rowCount === 1, 'aucun ticket : onglet avec les en-têtes seulement')
+  d.close()
+}
+
+console.log('— Tableau de bord')
+{
+  const d = new SQL.Database()
+  ops.initSchema(d)
+  const s = ops.createSalon(d, { nom: 'Salon' }).id
+  const vin = ops.createProduit(d, { nom: 'Vin', prix: 20 }).id
+  const jus = ops.createProduit(d, { nom: 'Jus', prix: 3.5 }).id
+  for (const id of [vin, jus]) ops.updateSalonProduit(d, s, id, { selectionne: 1, stock_initial: 100, stock_restant: 100 })
+  const D1 = '2026-11-28', D2 = '2026-11-29'
+  const v = (date, heure, items, extra = {}) => ops.ajouterVente(d, s, { date, heure, mode_paiement: 'CB', items, ...extra })
+  v(D1, '10:15', [{ produit_id: vin, quantite: 2 }, { produit_id: jus, quantite: 1 }])
+  v(D1, '15:05', [{ produit_id: vin, quantite: 1, remise: { type: 'pct', valeur: 10 } }])
+  v(D1, '15:40', [{ produit_id: jus, quantite: 4 }])
+  ops.ajouterVente(d, s, { date: D1, heure: '16:30', items: [{ produit_id: vin, quantite: 0.5, type_quantite: 'degustation' }, { produit_id: jus, quantite: 1, type_quantite: 'offert' }] })
+  const annule = v(D1, '16:00', [{ produit_id: vin, quantite: 3 }])
+  ops.annulerTicket(d, s, annule.ticket.id)
+  v(D2, '11:20', [{ produit_id: vin, quantite: 1 }])
+  d.run(`INSERT INTO ventes (salon_id, produit_id, type_quantite, quantite, unite, nb_bouteilles, prix_unitaire, mode_paiement, total, date, heure, sync_id)
+         VALUES (?, ?, 'normal', 2, 'bouteille', 2, 3.5, 'CB', 7, ?, '12:00', 'pc-1')`, [s, jus, D2])
+
+  const b = ops.getTableauDeBord(d, s)
+  ok(b.kpi.ca === 102.5 && b.kpi.nb_tickets === 4 && b.kpi.ticket_moyen === 23.88, `chiffres clés : CA 102.50, 4 tickets, ticket moyen 23.88 (${JSON.stringify(b.kpi)})`)
+  ok(b.kpi.unites_par_ticket === 2.3 && b.kpi.remises === 2 && b.kpi.taux_remise === 2.1, 'articles par ticket 2,3 ; remises 2.00 (2,1 % du brut)')
+  ok(b.articles.map(a => `${a.nom}:${a.unites}:${a.ca}:${a.part}`).join() === 'Vin:4:78:76.1,Jus:7:24.5:23.9',
+    `meilleures ventes par CA, annulé exclu, ligne PC comprise (${b.articles.map(a => `${a.nom}:${a.unites}:${a.ca}:${a.part}`)})`)
+  ok(classerArticles(b.articles, 'unites').map(a => a.nom).join() === 'Jus,Vin', 'classées par quantité : Jus (7) avant Vin (4)')
+  ok(b.heures.map(h => `${h.heure}:${h.ca}:${h.tickets}`).join() === '10:43.5:1,11:20:1,12:7:0,13:0:0,14:0:0,15:32:2',
+    `heures continues de 10h à 15h, creux compris (${b.heures.map(h => `${h.heure}:${h.ca}:${h.tickets}`)})`)
+  ok(heureForte(b.heures).heure === 10 && plageHeure(10) === '10h–11h', 'heure la plus forte : 10h–11h (43.50 contre 32.00 à 15h)')
+  ok(heureForte([{ heure: 9, ca: 5 }, { heure: 10, ca: 5 }]).heure === 9, 'égalité : la plus tôt')
+  ok(b.jours.map(j => `${j.date}:${j.ca}:${j.tickets}`).join() === `${D1}:75.5:3,${D2}:27:1`, 'par jour : CA et tickets')
+  ok(b.gratuits.degustations === 0.5 && b.gratuits.valeur_degustations === 10 && b.gratuits.offerts === 1 &&
+     b.gratuits.valeur_offerts === 3.5 && b.gratuits.valeur === 13.5 && b.gratuits.part_ca === 13.2,
+    'dégustations 0,5 (10.00) et offert 1 (3.50) : 13.50, soit 13,2 % du CA')
+  ok(b.gratuits.articles.map(a => `${a.nom}:${a.valeur}`).join() === 'Vin:10,Jus:3.5', 'dégustations et offerts par article')
+
+  const b2 = ops.getTableauDeBord(d, s, D2)
+  ok(b2.kpi.ca === 27 && b2.kpi.nb_tickets === 1 && b2.kpi.ticket_moyen === 20 && b2.jours.length === 0 &&
+     b2.heures.map(h => h.heure).join() === '11,12' && b2.gratuits.valeur === 0, 'une journée : CA 27, 1 ticket, 11h–12h, pas de « par jour »')
+  const vide = ops.getTableauDeBord(d, ops.createSalon(d, { nom: 'Vide' }).id)
+  ok(vide.kpi.ca === 0 && vide.kpi.ticket_moyen === null && vide.heures.length === 0 && heureForte(vide.heures) === null &&
+     vide.gratuits.part_ca === null, 'salon sans vente : rien à afficher')
+  throws(() => ops.getTableauDeBord(d, s, '28/11'), 'date invalide refusée', 'Date invalide')
+  ok(pourcent(13.2) === '13,2 %', 'pourcentage à la française')
   d.close()
 }
 

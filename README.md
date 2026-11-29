@@ -34,6 +34,11 @@ Mêmes fonctionnalités que le logiciel de bureau, même interface :
 - Récap : CA global / par mode, compteurs, liste par ticket (les lignes saisies
   sur le PC restent supprimables à l'unité) ;
   le filtre par date recalcule les totaux de la journée
+- **Tableau de bord** (onglet Bilan), sur toutes les dates ou une journée :
+  chiffre d'affaires, tickets, ticket moyen, articles par ticket, remises ;
+  meilleures ventes (par CA ou par quantité, part du CA) ; ventes par heure
+  avec l'heure la plus forte ; CA et tickets par jour ; dégustations et
+  offerts valorisés au prix de vente (le prix d'achat n'est pas connu)
 - **Z de caisse** (Récap → Z du jour) : rapport de fin de journée (CA par mode,
   détail par article, caisse espèces), à partager ou imprimer / enregistrer en
   PDF. Récapitulatif non certifié (pas une caisse NF525)
@@ -167,7 +172,7 @@ internet.
 2. le **build** de production ;
 3. les **tests navigateur** (`test/e2e/`) : l'app construite est ouverte dans
    Chromium sur un écran de téléphone et chaque parcours est rejoué (vente,
-   ajout en un geste, son et vibration, tickets et remises, TVA et remise par le prix, mises à
+   ajout en un geste, son et vibration, tableau de bord, tickets et remises, TVA et remise par le prix, mises à
    jour, rappel d'export, Récap paginé, Z et
    comptage, photos, catégories et stock bas, duplication et import du
    catalogue).

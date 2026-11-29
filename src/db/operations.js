@@ -1218,6 +1218,114 @@ export function getStats(db, salonId, date = null) {
   return row
 }
 
+// ── TABLEAU DE BORD ───────────────────────────────────────────────────────────
+// Pour décider quoi emporter et quand renforcer le stand : meilleures ventes,
+// ventes par heure et par jour, ticket moyen, valeur des dégustations et des
+// offerts (au prix de vente : le coût d'achat n'est pas connu de l'app).
+
+/** Tableau de bord du salon, ou d'une journée si date (AAAA-MM-JJ) est fournie. */
+export function getTableauDeBord(db, salonId, date = null) {
+  if (date !== null && !isDate(date)) throw new ApiError('Date invalide.')
+  const jour = date === null ? '' : 'AND date = ?'
+  const p = date === null ? [salonId] : [salonId, date]
+
+  const k = queryOne(db, `
+    SELECT COALESCE(SUM(CASE WHEN type_quantite='normal' THEN total ELSE 0 END), 0) AS ca,
+           COALESCE(SUM(CASE WHEN type_quantite='normal' THEN nb_bouteilles ELSE 0 END), 0) AS unites
+    FROM ventes WHERE salon_id = ? ${jour}
+  `, p)
+  const t = queryOne(db, `
+    SELECT COALESCE(SUM(total > 0), 0) AS nb_payants,
+           COALESCE(SUM(CASE WHEN total > 0 THEN total ELSE 0 END), 0) AS ca_tickets,
+           COALESCE(SUM(total_brut), 0) AS brut,
+           COALESCE(SUM(remise_lignes + remise_ticket), 0) AS remises
+    FROM tickets WHERE salon_id = ? AND annule = 0 ${jour}
+  `, p)
+  const unitesTickets = queryOne(db, `
+    SELECT COALESCE(SUM(v.nb_bouteilles), 0) AS n
+    FROM ventes v JOIN ticket_ventes tv ON tv.vente_id = v.id JOIN tickets tk ON tk.id = tv.ticket_id
+    WHERE v.salon_id = ? AND v.type_quantite = 'normal' AND tk.total > 0 ${date === null ? '' : 'AND v.date = ?'}
+  `, p).n
+  const kpi = {
+    ca: round2(k.ca),
+    unites: k.unites,
+    nb_tickets: t.nb_payants,
+    ticket_moyen: t.nb_payants > 0 ? round2(t.ca_tickets / t.nb_payants) : null,
+    unites_par_ticket: t.nb_payants > 0 ? Math.round(unitesTickets / t.nb_payants * 10) / 10 : null,
+    remises: round2(t.remises),
+    taux_remise: t.brut > 0 ? Math.round(t.remises / t.brut * 1000) / 10 : 0,
+  }
+
+  const articles = queryAll(db, `
+    SELECT v.produit_id, p.nom,
+           SUM(CASE WHEN type_quantite='normal' THEN nb_bouteilles ELSE 0 END) AS unites,
+           SUM(CASE WHEN type_quantite='normal' THEN total ELSE 0 END) AS ca
+    FROM ventes v JOIN produits p ON p.id = v.produit_id
+    WHERE v.salon_id = ? ${date === null ? '' : 'AND v.date = ?'} AND type_quantite = 'normal'
+    GROUP BY v.produit_id
+    ORDER BY ca DESC, unites DESC, p.nom
+  `, p).map(a => ({ ...a, ca: round2(a.ca), part: kpi.ca > 0 ? Math.round(a.ca / kpi.ca * 1000) / 10 : 0 }))
+
+  // Heures pleines : CA des lignes de vente et nombre de tickets payants, par heure de la journée
+  const caHeure = queryAll(db, `
+    SELECT CAST(substr(heure, 1, 2) AS INTEGER) AS h, SUM(total) AS ca, SUM(nb_bouteilles) AS unites
+    FROM ventes WHERE salon_id = ? ${jour} AND type_quantite = 'normal' AND heure IS NOT NULL
+    GROUP BY h
+  `, p)
+  const ticketsHeure = new Map(queryAll(db, `
+    SELECT CAST(substr(heure, 1, 2) AS INTEGER) AS h, COUNT(*) AS n
+    FROM tickets WHERE salon_id = ? AND annule = 0 AND total > 0 ${jour} AND heure IS NOT NULL
+    GROUP BY h
+  `, p).map(r => [r.h, r.n]))
+  const parHeure = new Map(caHeure.map(r => [r.h, r]))
+  const hs = [...new Set([...parHeure.keys(), ...ticketsHeure.keys()])].sort((a, b) => a - b)
+  // Heures continues de la première à la dernière (les creux comptent)
+  const heures = hs.length === 0 ? [] : Array.from({ length: hs.at(-1) - hs[0] + 1 }, (_, i) => {
+    const h = hs[0] + i
+    const r = parHeure.get(h)
+    return { heure: h, ca: round2(r?.ca ?? 0), unites: r?.unites ?? 0, tickets: ticketsHeure.get(h) ?? 0 }
+  })
+
+  const jours = date !== null ? [] : queryAll(db, `
+    SELECT date, SUM(CASE WHEN type_quantite='normal' THEN total ELSE 0 END) AS ca
+    FROM ventes WHERE salon_id = ? GROUP BY date ORDER BY date
+  `, [salonId]).map(j => ({
+    date: j.date,
+    ca: round2(j.ca),
+    tickets: queryOne(db, 'SELECT COUNT(*) AS n FROM tickets WHERE salon_id = ? AND date = ? AND annule = 0 AND total > 0',
+      [salonId, j.date]).n,
+  }))
+
+  // Dégustations et offerts, valorisés au prix de vente unitaire enregistré
+  const g = queryAll(db, `
+    SELECT v.produit_id, p.nom,
+           SUM(CASE WHEN type_quantite='degustation' THEN quantite ELSE 0 END) AS degustations,
+           SUM(CASE WHEN type_quantite='offert' THEN quantite ELSE 0 END) AS offerts,
+           SUM(CASE WHEN type_quantite='degustation' THEN quantite * prix_unitaire ELSE 0 END) AS valeur_degustations,
+           SUM(CASE WHEN type_quantite='offert' THEN quantite * prix_unitaire ELSE 0 END) AS valeur_offerts
+    FROM ventes v JOIN produits p ON p.id = v.produit_id
+    WHERE v.salon_id = ? ${date === null ? '' : 'AND v.date = ?'} AND type_quantite IN ('degustation', 'offert')
+    GROUP BY v.produit_id
+  `, p).map(r => ({
+    ...r,
+    valeur_degustations: round2(r.valeur_degustations),
+    valeur_offerts: round2(r.valeur_offerts),
+    valeur: round2(r.valeur_degustations + r.valeur_offerts),
+  })).sort((a, b) => b.valeur - a.valeur || a.nom.localeCompare(b.nom))
+  const somme = f => round2(g.reduce((s, r) => s + r[f], 0))
+  const gratuits = {
+    degustations: g.reduce((s, r) => s + r.degustations, 0),
+    offerts: g.reduce((s, r) => s + r.offerts, 0),
+    valeur_degustations: somme('valeur_degustations'),
+    valeur_offerts: somme('valeur_offerts'),
+    valeur: somme('valeur'),
+    part_ca: kpi.ca > 0 ? Math.round(somme('valeur') / kpi.ca * 1000) / 10 : null,
+    articles: g,
+  }
+
+  return { date, kpi, articles, heures, jours, gratuits }
+}
+
 // ── FOND DE CAISSE ────────────────────────────────────────────────────────────
 
 const ESPECES_JOUR_SQL = `

@@ -1,6 +1,8 @@
 /**
  * Déploie build/ sur la branche gh-pages de GitHub Pages.
  * Usage : npm run deploy   (fait aussi le build)
+ * Lancé aussi par GitHub Actions après chaque modification de main
+ * (.github/workflows/tests.yml) : DEPLOY_REMOTE porte alors le jeton du dépôt.
  */
 import { execSync } from 'child_process'
 import { copyFileSync, writeFileSync, rmSync } from 'fs'
@@ -9,7 +11,7 @@ import { fileURLToPath } from 'url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const BUILD = join(ROOT, 'build')
-const REMOTE = 'https://github.com/Simon-brocas/viticole-mobile.git'
+const REMOTE = process.env.DEPLOY_REMOTE || 'https://github.com/Simon-brocas/viticole-mobile.git'
 
 const run = (cmd, cwd = ROOT) => execSync(cmd, { cwd, stdio: 'inherit' })
 

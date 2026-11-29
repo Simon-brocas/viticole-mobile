@@ -1,5 +1,6 @@
 # Tests automatiques : à chaque pull request et à chaque modification de main.
 # 1. tests métier (npm test)  2. build de production  3. tests navigateur (Chromium)
+# Puis, sur main seulement et si tout est vert : déploiement sur GitHub Pages.
 name: Tests
 
 on:
@@ -46,3 +47,35 @@ jobs:
           name: captures-echec
           path: test-results/
           if-no-files-found: ignore
+
+  # Déploiement automatique : une modification de main (fusion d'une pull
+  # request) est mise en ligne dès que les tests sont verts
+  deploiement:
+    needs: tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installation
+        run: npm ci
+
+      - name: Build de production
+        run: npm run build
+
+      - name: Publication sur GitHub Pages (branche gh-pages)
+        env:
+          DEPLOY_REMOTE: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: node scripts/deploy.mjs

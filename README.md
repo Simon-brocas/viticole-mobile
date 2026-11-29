@@ -50,7 +50,11 @@ Mêmes fonctionnalités que le logiciel de bureau, même interface :
 - **Récap paginé** : 50 entrées à la fois (« Afficher les suivantes »), même
   pour un salon de plusieurs milliers de tickets
 - **Export Excel** (3 onglets du desktop ; l'onglet des ventes a en plus les
-  colonnes TVA (%), HT et TVA, et la TVA collectée par taux)
+  colonnes TVA (%), HT et TVA, et la TVA collectée par taux), plus un onglet
+  **Tickets** : une ligne par ticket avec articles, montant brut, remises
+  (articles et ticket), total TTC et HT, TVA par taux, mode de paiement,
+  répartition espèces / CB / chèque, montant remis et rendu ; tickets annulés
+  en gris, ligne de totaux hors annulés
 - Photos des articles et salons
 - **Import du catalogue** (Admin → Articles → Importer) depuis un fichier
   Excel (.xlsx) ou CSV, avec aperçu avant import : colonnes Nom, Prix,

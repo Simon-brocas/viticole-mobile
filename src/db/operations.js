@@ -1411,5 +1411,7 @@ export function getExportData(db, salonId) {
   }))
   const stats = getStats(db, salonId)
   const caisse = getCaisse(db, salonId)
-  return { salon, ventes, salonProduits, stats, caisse }
+  // Tickets du plus ancien au plus récent (comme les ventes), annulés compris
+  const tickets = getTickets(db, salonId).reverse()
+  return { salon, ventes, salonProduits, stats, caisse, tickets }
 }

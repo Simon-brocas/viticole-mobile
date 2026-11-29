@@ -11,6 +11,7 @@ import { reconcilierPanier } from '../src/utils/panier.js'
 import { prixArrondis } from '../src/utils/remise.js'
 import { libelleVersion } from '../src/utils/version.js'
 import { lirePreferencesRetour, SON_SUCCES, SON_REFUS } from '../src/utils/retour.js'
+import { tauxDesTickets, resumeArticles, enTetesTickets, ligneTicket, totauxTickets } from '../src/utils/tickets-excel.js'
 import { horodatageUtc, rappelJourPasse, rappelFinDeJournee, texteDernierExport } from '../src/utils/sauvegarde.js'
 import { zTexte, detailArticle, dateLongue } from '../src/utils/z.js'
 import { libelleCoupure, totalDetail, lireEcart, ecartSigne, GROUPES } from '../src/utils/comptage.js'
@@ -931,6 +932,77 @@ console.log('— Son et vibration à la validation')
   ok(t('{"son":true,"vibration":false}') === '{"son":true,"vibration":false}', 'vibration coupée')
   ok(t('pas du json') === '{"son":true,"vibration":true}' && t('42') === '{"son":true,"vibration":true}', 'réglage illisible : par défaut')
   ok(SON_SUCCES[1][0] > SON_SUCCES[0][0] && SON_REFUS[1][0] < SON_REFUS[0][0], 'succès : notes qui montent · refus : notes qui descendent')
+}
+
+console.log('— Export Excel : onglet Tickets')
+{
+  const d = new SQL.Database()
+  ops.initSchema(d)
+  const s = ops.createSalon(d, { nom: 'Salon' }).id
+  const vin = ops.createProduit(d, { nom: 'Vin', prix: 20, carton_taille: 6, carton_prix: 110 }).id
+  const jus = ops.createProduit(d, { nom: 'Jus', prix: 3.5, taux_tva: 5.5 }).id
+  for (const id of [vin, jus]) ops.updateSalonProduit(d, s, id, { selectionne: 1, stock_initial: 100, stock_restant: 100 })
+  const J = '2026-11-29'
+  // n°1 : vin ×3 au prix de 50, jus ×2, ticket au prix de 55, espèces 60
+  ops.ajouterVente(d, s, { date: J, heure: '10:00', mode_paiement: 'Especes', montant_remis: 60, remise: { type: 'prix', valeur: 55 },
+    items: [{ produit_id: vin, quantite: 3, remise: { type: 'prix', valeur: 50 } }, { produit_id: jus, quantite: 2 }] })
+  // n°2 : 1 carton, mixte 100 espèces + 10 CB
+  ops.ajouterVente(d, s, { date: J, heure: '11:00', mode_paiement: 'Mixte', montant_especes: 100, montant_cb: 10,
+    items: [{ produit_id: vin, quantite: 1, unite: 'carton' }] })
+  // n°3 : dégustation seule ; n°4 : annulé
+  ops.ajouterVente(d, s, { date: J, heure: '12:00', items: [{ produit_id: vin, quantite: 0.5, type_quantite: 'degustation' }] })
+  const r4 = ops.ajouterVente(d, s, { date: J, heure: '13:00', mode_paiement: 'CB', items: [{ produit_id: jus, quantite: 1 }] })
+  ops.annulerTicket(d, s, r4.ticket.id)
+  // n°5 : ticket d'avant la TVA (lignes sans taux figé)
+  const r5 = ops.ajouterVente(d, s, { date: J, heure: '14:00', mode_paiement: 'CB', items: [{ produit_id: vin, quantite: 1 }] })
+  const ancien = JSON.parse(d.exec('SELECT lignes FROM tickets WHERE id = ?', [r5.ticket.id])[0].values[0][0]).map(({ taux_tva, ...l }) => l)
+  d.run('UPDATE tickets SET lignes = ? WHERE id = ?', [JSON.stringify(ancien), r5.ticket.id])
+
+  const tickets = ops.getExportData(d, s).tickets
+  ok(tickets.map(t => t.numero).join() === '1,2,3,4,5', 'export : tickets du plus ancien au plus récent, annulés compris')
+  const taux = tauxDesTickets(tickets)
+  ok(taux.join() === '20,5.5', 'colonnes TVA : 20 % puis 5,5 %')
+  const h = enTetesTickets(taux)
+  ok(h.includes('TVA 20 % (€)') && h.includes('TVA 5,5 % (€)') && h[3] === 'Articles' && h.at(-1) === 'Statut', 'en-têtes')
+  const col = nom => h.indexOf(nom)
+  const l1 = ligneTicket(tickets[0], taux)
+  ok(l1[col('Articles')] === 'Vin ×3 ; Jus ×2', 'articles résumés')
+  ok(l1[col('Montant brut (€)')] === 67 && l1[col('Remises articles (€)')] === 10 && l1[col('Remise ticket (€)')] === 2 &&
+     l1[col('Total TTC (€)')] === 55 && l1[col('Détail remise ticket')] === 'prix 55.00 €', 'n°1 : brut 67, remises 10 + 2, total 55')
+  ok(l1[col('TVA 20 % (€)')] === 8.04 && l1[col('TVA 5,5 % (€)')] === 0.35 && l1[col('TVA totale (€)')] === 8.39 && l1[col('Total HT (€)')] === 46.61,
+    'n°1 : TVA par taux (8.04 + 0.35) et HT 46.61')
+  ok(l1[col('Paiement')] === 'Espèces' && l1[col('Espèces (€)')] === 55 && l1[col('Remis (€)')] === 60 && l1[col('Rendu (€)')] === 5,
+    'n°1 : espèces, remis 60, rendu 5')
+  const l2 = ligneTicket(tickets[1], taux)
+  ok(l2[col('Articles')] === 'Vin 1 carton de 6' && l2[col('Paiement')] === 'Mixte' && l2[col('Espèces (€)')] === 100 && l2[col('CB (€)')] === 10 &&
+     l2[col('TVA 5,5 % (€)')] === 0 && l2[col('Remis (€)')] === '', 'n°2 : carton, mixte 100 + 10, pas de 5,5 %')
+  const l3 = ligneTicket(tickets[2], taux)
+  ok(l3[col('Articles')] === 'Vin (dégustation ×0.5)' && l3[col('Paiement')] === 'Sans paiement' && l3[col('TVA totale (€)')] === 0,
+    'n°3 : dégustation seule, sans paiement ni TVA')
+  ok(ligneTicket(tickets[3], taux)[col('Statut')].startsWith('Annulé le '), 'n°4 : annulé')
+  const l5 = ligneTicket(tickets[4], taux)
+  ok(l5[col('Total TTC (€)')] === 20 && l5[col('TVA totale (€)')] === '' && l5[col('Total HT (€)')] === '', 'n°5 (avant la TVA) : cases TVA vides')
+  const tot = totauxTickets(tickets, taux)
+  ok(tot[col('Articles')] === 'TOTAL (4 tickets, hors annulés)' && tot[col('Total TTC (€)')] === 185 &&
+     tot[col('Espèces (€)')] === 155 && tot[col('CB (€)')] === 30, 'totaux hors annulés : 55 + 110 + 0 + 20 = 185')
+  ok(tot[col('TVA 20 % (€)')] === Math.round((8.04 + 18.33) * 100) / 100 && tot[col('TVA 5,5 % (€)')] === 0.35, `totaux TVA : 20 % ${tot[col('TVA 20 % (€)')]}, 5,5 % 0.35`)
+  ok(resumeArticles({ lignes: [{ type: 'offert', nom: 'Jus', quantite: 2 }] }) === 'Jus (offert ×2)', 'offert résumé')
+
+  // Classeur complet : 4 onglets, Tickets en dernier, annulé grisé
+  const { buildWorkbook } = await import('../src/excel.js')
+  const ExcelJS = (await import('exceljs')).default
+  const wb = new ExcelJS.Workbook()
+  await wb.xlsx.load(await buildWorkbook(ops.getExportData(d, s)))
+  ok(wb.worksheets.map(w => w.name).join() === 'Récap ventes,Stocks,Fond de caisse,Tickets', 'classeur : 3 onglets du desktop puis Tickets')
+  const ft = wb.getWorksheet('Tickets')
+  ok(ft.getRow(1).getCell(1).value === 'N°' && ft.getRow(2).getCell(col('Total TTC (€)') + 1).value === 55 &&
+     ft.getRow(2).getCell(col('Total TTC (€)') + 1).numFmt === '#,##0.00 €', 'onglet Tickets : valeurs et format monétaire')
+  ok(ft.getRow(5).font?.italic === true && ft.getRow(8).getCell(col('Total TTC (€)') + 1).value === 185 && ft.getRow(8).font?.bold,
+    'onglet Tickets : annulé en italique, ligne de total en gras')
+  const vide = new ExcelJS.Workbook()
+  await vide.xlsx.load(await buildWorkbook({ ...ops.getExportData(d, s), tickets: [] }))
+  ok(vide.getWorksheet('Tickets').rowCount === 1, 'aucun ticket : onglet avec les en-têtes seulement')
+  d.close()
 }
 
 console.log(`\n${passed} réussis, ${failed} échoués`)

@@ -82,6 +82,17 @@ export function baseTva() {
   return d.export()
 }
 
+/** Salon de deux jours finissant aujourd'hui, ventes d'hier jamais exportées. */
+export function baseExport() {
+  const d = nouvelleBase()
+  const hier = ops.localDate(new Date(Date.now() - 864e5))
+  const s = ops.createSalon(d, { nom: 'Salon des vins', lieu: 'Tours', date_debut: hier, date_fin: ops.localDate() }).id
+  const ids = articles(d, s, [['Chinon rouge', 9.9, '', 50]])
+  ops.ajouterVente(d, s, { date: hier, heure: '15:00', mode_paiement: 'CB', items: [{ produit_id: ids['Chinon rouge'], quantite: 2 }] })
+  d.run("UPDATE ventes SET created_at = datetime('now', '-1 day')") // enregistrée hier, comme sur le stand
+  return d.export()
+}
+
 /** Cinq articles en trois catégories (+ un sans), un déjà sous le seuil. */
 export function baseCategories() {
   const d = nouvelleBase()

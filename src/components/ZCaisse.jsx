@@ -5,6 +5,8 @@ import { euros, dateLongue, dateCourte, detailArticle, zTexte } from '../utils/z
 import { lireEcart, ecartSigne } from '../utils/comptage'
 import { IconCash, IconCard, IconCheque, IconShare, IconPrinter } from './Icons'
 import TableTva from './TableTva'
+import RappelExport from './RappelExport'
+import { localDate } from '../db/operations'
 
 /**
  * Z de caisse : rapport de fin de journée d'un salon, plein écran.
@@ -198,6 +200,8 @@ export default function ZCaisse({ salon, dates, initialDate, onClose }) {
             </div>
           </div>
         )}
+
+        {z && date === localDate() && <RappelExport salonId={salon.id} mode="fin" />}
 
         {z && (
           <div className="no-print grid grid-cols-2 gap-2">

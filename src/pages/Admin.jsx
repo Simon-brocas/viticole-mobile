@@ -8,6 +8,7 @@ import { tauxTexte } from '../utils/z'
 import { TAUX_TVA, TVA_DEFAUT } from '../db/operations'
 import { rechercherMiseAJour, derniereVerification } from '../maj'
 import { libelleVersion } from '../utils/version'
+import { texteDernierExport } from '../utils/sauvegarde'
 import {
   IconTag, IconClipboard, IconLock, IconBox, IconCamera, IconImage,
   IconPencil, IconArchive, IconRestore, IconPlus, IconX,
@@ -556,6 +557,8 @@ function fmtBackupKey(key) {
   return `${m[3]}/${m[2]}/${m[1]} à ${m[4]}:${m[5]}`
 }
 
+const lireDernierExport = () => { try { return localStorage.getItem('dernierExport') } catch { return null } }
+
 // Fixée au build (vite.config.js) ; absente hors build Vite
 const VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : null
 
@@ -605,6 +608,7 @@ function DonneesAdmin() {
   const [success, setSuccess] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmImport, setConfirmImport] = useState(null)   // File en attente
+  const [dernierExport, setDernierExport] = useState(lireDernierExport)
   const [confirmRestore, setConfirmRestore] = useState(null) // clé de sauvegarde
   const fileInput = useRef(null)
 
@@ -623,8 +627,10 @@ function DonneesAdmin() {
     setBusy(true)
     setError('')
     try {
-      await api.exportDbFile()
-      flash('Base exportée')
+      if (await api.exportDbFile()) {
+        flash('Base exportée')
+        setDernierExport(lireDernierExport())
+      }
     } catch (e) {
       setError(e.message)
     } finally {
@@ -700,6 +706,7 @@ function DonneesAdmin() {
           <IconDownload size={17} />
           Importer une base (.db)
         </button>
+        <p className="text-xs text-gray-500 text-center">{texteDernierExport(dernierExport)}</p>
         <input ref={fileInput} type="file" accept=".db,application/octet-stream" className="hidden"
           aria-hidden="true" onChange={onFilePicked} />
       </div>

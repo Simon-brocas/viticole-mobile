@@ -12,6 +12,7 @@ import {
   niveauStock, categoriesDe, filtrerProduits, alertesFranchies, messageAlertes,
   SANS_CATEGORIE, STOCK_BAS,
 } from '../utils/stock'
+import RappelExport from '../components/RappelExport'
 import {
   IconSearch, IconCart, IconBox, IconTag, IconCheck, IconX, IconPlus, IconMinus,
   IconCash, IconCard, IconCheque, IconSplit, IconReceipt, IconAlert,
@@ -258,6 +259,8 @@ export default function SaisieVente() {
           </div>
         )}
       </div>
+
+      <RappelExport salonId={salon.id} mode="ouverture" />
 
       {/* Recherche article */}
       <div className="relative">

@@ -89,6 +89,7 @@ export function baseExport() {
   const s = ops.createSalon(d, { nom: 'Salon des vins', lieu: 'Tours', date_debut: hier, date_fin: ops.localDate() }).id
   const ids = articles(d, s, [['Chinon rouge', 9.9, '', 50]])
   ops.ajouterVente(d, s, { date: hier, heure: '15:00', mode_paiement: 'CB', items: [{ produit_id: ids['Chinon rouge'], quantite: 2 }] })
+  d.run("UPDATE ventes SET created_at = datetime('now', '-1 day')") // enregistrée hier, comme sur le stand
   return d.export()
 }
 

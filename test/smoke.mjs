@@ -895,6 +895,8 @@ console.log('— Rappel d’export de la base')
   ok(e('2026-11-27 18:00:00') === '{"nb":2,"premiere":"2026-11-28","derniere":"2026-11-29"}', 'depuis un export : les suivantes seulement')
   ok(e('2026-11-27 18:00:00', s1) === '{"nb":1,"premiere":"2026-11-28","derniere":"2026-11-28"}', 'filtré par salon')
   ok(e('2026-11-30 00:00:00').startsWith('{"nb":0'), 'tout exporté : 0')
+  // Vente dans la même seconde que l'export : comptée à exporter (au doute, on rappelle)
+  ok(e('2026-11-29 09:00:00').startsWith('{"nb":1'), 'vente de la seconde même de l’export : encore à exporter')
   ok(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(horodatageUtc()) && horodatageUtc(new Date('2026-11-29T17:02:03Z')) === '2026-11-29 17:02:03',
     'horodatage UTC au format de created_at')
   d.close()

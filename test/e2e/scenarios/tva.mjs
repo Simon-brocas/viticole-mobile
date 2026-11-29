@@ -26,7 +26,7 @@ export default async function ({ browser, url, check }) {
   // Vente : Chinon × 3 au prix de 25 €, jus × 2, ticket au prix de 30 €
   await page.getByRole('link', { name: 'Vente' }).click()
   const sheet = page.getByRole('dialog').last()
-  await page.getByRole('button', { name: /^Chinon rouge/ }).click()
+  await page.getByRole('button', { name: 'Options : Chinon rouge' }).click()
   await sheet.getByRole('button', { name: 'Augmenter la quantité' }).click()
   await sheet.getByRole('button', { name: 'Augmenter la quantité' }).click()
   await sheet.getByRole('button', { name: 'Prix', exact: true }).click()
@@ -37,7 +37,7 @@ export default async function ({ browser, url, check }) {
   const st = await sheet.innerText()
   check(st.includes('soit une remise de 4.70 € (−15,8 %)') && st.includes('= 25.00 €'), 'prix 25 € : remise 4.70 € calculée')
   await sheet.getByRole('button', { name: 'Ajouter au panier' }).click()
-  await page.getByRole('button', { name: /^Jus de raisin/ }).click()
+  await page.getByRole('button', { name: 'Options : Jus de raisin' }).click()
   await sheet.getByRole('button', { name: 'Augmenter la quantité' }).click()
   await sheet.getByRole('button', { name: 'Ajouter au panier' }).click()
   await page.getByRole('button', { name: 'Remise sur le ticket' }).click()
@@ -64,7 +64,7 @@ export default async function ({ browser, url, check }) {
   await recu.getByRole('button', { name: 'Fermer' }).click()
 
   // Remise de 5 % puis prix arrondi en un appui (18.81 → 18.80) ou retapé
-  await page.getByRole('button', { name: /^Chinon rouge/ }).click()
+  await page.getByRole('button', { name: 'Options : Chinon rouge' }).click()
   await sheet.getByRole('button', { name: 'Augmenter la quantité' }).click()
   await sheet.getByRole('button', { name: '%', exact: true }).click()
   await sheet.getByLabel('Remise en pourcentage').fill('5')

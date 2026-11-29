@@ -12,7 +12,7 @@ export default async function ({ browser, url, check }) {
   await chips.waitFor()
   check((await chips.getByRole('button').allInnerTexts()).join('|') === 'Tous|Blancs|Bulles|Rouges|Sans catégorie|Stock bas (1)',
     'puces : catégories, sans catégorie, stock bas')
-  const cartes = async () => (await page.locator('.grid > button').allInnerTexts()).map(t => t.split('\n')[0]).join()
+  const cartes = async () => (await page.locator('.grid > div > button:first-child').allInnerTexts()).map(t => t.split('\n')[0]).join()
   await chips.getByRole('button', { name: 'Rouges' }).click()
   check(await cartes() === 'Chinon rouge,Saumur-Champigny', 'filtre Rouges')
   await chips.getByRole('button', { name: /Stock bas/ }).click()
@@ -26,9 +26,8 @@ export default async function ({ browser, url, check }) {
   check(await chips.getByRole('button', { name: 'Rouges' }).getAttribute('aria-pressed') === 'true', 'filtre mémorisé')
 
   // Vente qui fait passer Chinon sous le seuil (7 − 2 = 5)
+  await page.getByRole('button', { name: /^Chinon rouge/ }).click() // deux appuis : 2 unités
   await page.getByRole('button', { name: /^Chinon rouge/ }).click()
-  await page.getByRole('button', { name: 'Augmenter la quantité' }).click()
-  await page.getByRole('button', { name: 'Ajouter au panier' }).click()
   await page.getByRole('button', { name: 'CB' }).click()
   await page.getByRole('button', { name: 'Valider la vente' }).click()
   const alerte = page.getByRole('status').filter({ hasText: 'Stock bas' })

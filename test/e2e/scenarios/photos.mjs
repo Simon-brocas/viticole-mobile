@@ -31,8 +31,7 @@ export default async function ({ browser, url, check, dossier }) {
   check(idb.main.length < bytes.length / 2, `base enregistrée allégée : ${bytes.length} → ${idb.main.length} octets`)
 
   // Une vente : la base réécrite reste légère
-  await carte('Rouge').click()
-  await page.getByRole('button', { name: 'Ajouter au panier' }).click()
+  await carte('Rouge').click() // un appui : 1 unité au panier
   await page.getByRole('group', { name: 'Montants rapides' }).getByRole('button', { name: 'Exact' }).click()
   await page.getByRole('button', { name: 'Valider la vente' }).click()
   await page.getByText(/Ticket n°\d+ enregistré/).first().waitFor()

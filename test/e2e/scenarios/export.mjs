@@ -58,8 +58,7 @@ export default async function ({ browser, url, check }) {
 
   // Nouvelle vente après l'export : le Récap la signale
   await page.getByRole('link', { name: 'Vente' }).click()
-  await page.getByRole('button', { name: /^Chinon rouge/ }).click()
-  await page.getByRole('dialog').last().getByRole('button', { name: 'Ajouter au panier' }).click()
+  await page.getByRole('button', { name: /^Chinon rouge/ }).click() // un appui : 1 unité au panier
   await page.getByRole('button', { name: 'CB' }).click()
   await page.getByRole('button', { name: 'Valider la vente' }).click()
   await page.getByText('Ticket n°2 enregistré').first().waitFor()

@@ -10,6 +10,7 @@ import { suggestionsEspeces } from '../src/utils/especes.js'
 import { reconcilierPanier } from '../src/utils/panier.js'
 import { prixArrondis } from '../src/utils/remise.js'
 import { libelleVersion } from '../src/utils/version.js'
+import { lirePreferencesRetour, SON_SUCCES, SON_REFUS } from '../src/utils/retour.js'
 import { horodatageUtc, rappelJourPasse, rappelFinDeJournee, texteDernierExport } from '../src/utils/sauvegarde.js'
 import { zTexte, detailArticle, dateLongue } from '../src/utils/z.js'
 import { libelleCoupure, totalDetail, lireEcart, ecartSigne, GROUPES } from '../src/utils/comptage.js'
@@ -920,6 +921,16 @@ console.log('— Rappel d’export de la base')
   ok(fin(0, J) === null, 'tout exporté : pas de rappel')
   ok(/^Dernier export : le \d\d\/\d\d à \d\d:\d\d$/.test(texteDernierExport('2026-11-29 17:02:03')) &&
      texteDernierExport(null) === 'Aucun export depuis ce téléphone', 'texte du dernier export')
+}
+
+console.log('— Son et vibration à la validation')
+{
+  const t = x => JSON.stringify(lirePreferencesRetour(x))
+  ok(t(null) === '{"son":true,"vibration":true}', 'par défaut : son et vibration activés')
+  ok(t('{"son":false}') === '{"son":false,"vibration":true}', 'son coupé, vibration gardée')
+  ok(t('{"son":true,"vibration":false}') === '{"son":true,"vibration":false}', 'vibration coupée')
+  ok(t('pas du json') === '{"son":true,"vibration":true}' && t('42') === '{"son":true,"vibration":true}', 'réglage illisible : par défaut')
+  ok(SON_SUCCES[1][0] > SON_SUCCES[0][0] && SON_REFUS[1][0] < SON_REFUS[0][0], 'succès : notes qui montent · refus : notes qui descendent')
 }
 
 console.log(`\n${passed} réussis, ${failed} échoués`)

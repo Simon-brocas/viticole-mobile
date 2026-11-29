@@ -9,7 +9,8 @@ export default async function ({ browser, url, check }) {
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin })
   const page = await pageAvecBase(ctx, url, baseTickets())
   await connecter(page, url, 'Salon des vins')
-  const carte = nom => page.getByRole('button', { name: new RegExp('^' + nom) })
+  // Fenêtre complète (remise, quantité) : bouton « ⋯ » de la carte
+  const carte = nom => page.getByRole('button', { name: new RegExp('^Options : ' + nom) })
   const sheet = page.getByRole('dialog').last()
 
   // Chinon × 3 −10 % = 26.73

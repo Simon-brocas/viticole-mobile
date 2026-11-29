@@ -24,8 +24,9 @@ export default async function ({ browser, url, check }) {
   await page.getByRole('link', { name: 'Vente' }).click()
 
   const carte = () => page.getByRole('button', { name: /^Rouge/ })
-  const plus = page.getByRole('button', { name: 'Augmenter la quantité' })
-  await carte().click()
+  const plus = page.getByRole('button', { name: 'Augmenter la quantité', exact: true })
+  const options = () => page.getByRole('button', { name: 'Options : Rouge' })
+  await options().click()
   await plus.click(); await plus.click()
   await page.getByRole('button', { name: 'Ajouter au panier' }).click()
   check(!(await carte().innerText()).trim().startsWith('0'), 'carte sans « 0 » parasite (article sans photo)')
@@ -44,7 +45,8 @@ export default async function ({ browser, url, check }) {
   check(await page.inputValue('#esp-client') === '30.00', 'panier et montant conservés après changement d’onglet')
   await page.reload()
   await page.getByPlaceholder('Rechercher un article…').waitFor()
-  check(await page.getByText('× 3').count() === 1, 'panier conservé après rechargement')
+  check(await page.locator('.card').filter({ hasText: 'Panier' }).getByText('3', { exact: true }).count() === 1,
+    'panier conservé après rechargement')
   check((await carte().innerText()).includes('1'), 'stock affiché déduit du panier (4 − 3 = 1)')
 
   // 29.70 exact accepté (arrondi au centime)
@@ -54,7 +56,7 @@ export default async function ({ browser, url, check }) {
     '3 × 9.90 payé 29.70 : accepté, ticket n°1')
 
   // Stock : + bloqué au dernier exemplaire, article épuisé non cliquable
-  await carte().click()
+  await options().click()
   check(await plus.isDisabled(), 'bouton + bloqué au dernier exemplaire')
   await page.getByRole('button', { name: 'Ajouter au panier' }).click()
   check(await page.getByRole('button', { name: /Rouge — épuisé/ }).isDisabled(), 'article épuisé (panier déduit) non cliquable')

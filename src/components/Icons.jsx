@@ -248,3 +248,10 @@ export const IconFileSheet = p => (
     <path d="M14 3v6h6" /><path d="M8 13h8M8 17h8M12 11v8" />
   </Svg>
 )
+
+export const IconMore = p => (
+  <Svg {...p}>
+    <circle cx="5" cy="12" r="1.2" fill="currentColor" /><circle cx="12" cy="12" r="1.2" fill="currentColor" />
+    <circle cx="19" cy="12" r="1.2" fill="currentColor" />
+  </Svg>
+)

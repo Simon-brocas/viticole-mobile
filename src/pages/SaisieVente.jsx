@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext } from 'react'
+import { useState, useEffect, useContext, useRef } from 'react'
 import { SalonCtx } from '../App'
 import { api } from '../api'
 import { round2, calculerRemises, normaliserRemise } from '../db/operations'
@@ -15,7 +15,7 @@ import {
 import RappelExport from '../components/RappelExport'
 import {
   IconSearch, IconCart, IconBox, IconTag, IconCheck, IconX, IconPlus, IconMinus,
-  IconCash, IconCard, IconCheque, IconSplit, IconReceipt, IconAlert,
+  IconCash, IconCard, IconCheque, IconSplit, IconReceipt, IconAlert, IconMore,
 } from '../components/Icons'
 
 const TYPES = [
@@ -41,6 +41,11 @@ const itemPrix = item => item.unite === 'carton' ? item.produit.carton_prix : it
 const itemTotal = item => item.type === 'normal' ? round2(itemPrix(item) * item.quantite) : 0
 // Unités décomptées du stock (même règle que validateItem côté métier)
 const itemUnites = item => item.unite === 'carton' ? item.quantite * item.produit.carton_taille : item.quantite
+const pas = item => item.type === 'degustation' ? 0.5 : 1
+// Quantité modifiable dans le panier, sauf si une remise en € ou un prix a été
+// fixé pour cette quantité (la remise n'aurait plus de sens)
+const quantiteModifiable = item => !['eur', 'prix'].includes(remiseSaisie(item.remise)?.type)
+const APPUI_LONG_MS = 450
 
 export default function SaisieVente() {
   const { salon } = useContext(SalonCtx)
@@ -65,6 +70,9 @@ export default function SaisieVente() {
     try { return localStorage.getItem(`filtre:${salon.id}`) || '' } catch { return '' }
   })
   const [alerteStock, setAlerteStock] = useState('') // articles passés sous leur seuil
+  const [annonce, setAnnonce] = useState('')          // lecteur d'écran : article ajouté
+  // Appui long sur une carte : minuterie, position de départ, déclenché ?
+  const appui = useRef({ timer: null, x: 0, y: 0, long: false })
 
   useEffect(() => { loadProduits() }, [salon.id])
 
@@ -136,6 +144,56 @@ export default function SaisieVente() {
   }
 
   const removeFromPanier = key => setPanier(p => p.filter(i => i.key !== key))
+
+  // Ajout en un geste : un appui = +1 unité vendue au prix normal. S'ajoute à
+  // la ligne simple déjà au panier (vente à l'unité, sans remise) s'il y en a une.
+  const ajouterUn = p => {
+    if (disponible(p) < 1 - 1e-9) {
+      showError(`Stock insuffisant : plus aucune unité de « ${p.nom} » disponible.`)
+      return
+    }
+    const simple = l => l.produit.produit_id === p.produit_id && l.type === 'normal' &&
+      l.unite === 'bouteille' && !remiseSaisie(l.remise)
+    setPanier(pan => pan.some(simple)
+      ? pan.map(l => simple(l) ? { ...l, quantite: l.quantite + 1 } : l)
+      : [...pan, { produit: p, type: 'normal', unite: 'bouteille', quantite: 1, remise: null, key: `${Date.now()}-${Math.random()}` }])
+    setDernierTicket(null)
+    setAnnonce(`${p.nom} ajouté au panier`)
+  }
+
+  // Appui long (ou clic droit) : fenêtre complète (type, carton, quantité, remise)
+  const debutAppui = (e, p) => {
+    const a = appui.current
+    a.long = false
+    clearTimeout(a.timer)
+    if (e.button !== 0) return
+    a.x = e.clientX
+    a.y = e.clientY
+    a.timer = setTimeout(() => { a.long = true; openModal(p) }, APPUI_LONG_MS)
+  }
+  const bougeAppui = e => {
+    const a = appui.current
+    if (Math.hypot(e.clientX - a.x, e.clientY - a.y) > 10) clearTimeout(a.timer) // on fait défiler
+  }
+  const finAppui = () => clearTimeout(appui.current.timer)
+  const clicCarte = p => {
+    if (appui.current.long) { appui.current.long = false; return } // l'appui long a déjà ouvert la fenêtre
+    ajouterUn(p)
+  }
+  const menuCarte = (e, p) => {
+    e.preventDefault()
+    clearTimeout(appui.current.timer)
+    if (!appui.current.long) { appui.current.long = true; openModal(p) }
+  }
+
+  // Quantité modifiée depuis le panier (+ / −), dans la limite du stock
+  const changerQuantite = (key, sens) => setPanier(pan => pan.map(l => {
+    if (l.key !== key) return l
+    const q = parseFloat((l.quantite + sens * pas(l)).toFixed(1))
+    return q < pas(l) ? l : { ...l, quantite: q }
+  }))
+  const plusBloque = item =>
+    itemUnites({ ...item, quantite: item.quantite + pas(item) }) - itemUnites(item) > disponible(item.produit) + 1e-9
 
   const viderPanier = () => {
     setPanier(BROUILLON_VIDE.panier)
@@ -314,6 +372,11 @@ export default function SaisieVente() {
         </div>
       )}
 
+      <p className="sr-only" aria-live="polite">{annonce}</p>
+      {filtered.length > 0 && (
+        <p className="text-[11px] text-gray-400 -mt-1">Un appui ajoute 1 · appui long ou ⋯ : quantité, remise, dégustation</p>
+      )}
+
       {/* Grille produits */}
       {filtered.length === 0 ? (
         <div className="text-center py-10 text-gray-400">
@@ -335,18 +398,24 @@ export default function SaisieVente() {
             const niveau = niveauStock(dispo, p.seuil_alerte)
             const stockWarn = niveau === 'bas'
             const stockOut = niveau === 'epuise'
+            const auPanier = p.stock_restant - dispo
             return (
-              <button key={p.produit_id} onClick={() => openModal(p)} disabled={stockOut}
+              <div key={p.produit_id} className="relative">
+              <button onClick={() => clicCarte(p)} disabled={stockOut}
+                onPointerDown={e => debutAppui(e, p)} onPointerMove={bougeAppui}
+                onPointerUp={finAppui} onPointerLeave={finAppui} onPointerCancel={finAppui}
+                onContextMenu={e => menuCarte(e, p)}
                 aria-label={stockOut ? `${p.nom} — épuisé` : undefined}
-                className="bg-white rounded-2xl border border-gray-100 shadow-card p-3 text-left
+                className="w-full h-full bg-white rounded-2xl border border-gray-100 shadow-card p-3 text-left
+                           select-none [-webkit-touch-callout:none]
                            active:scale-[0.97] active:shadow-none transition-all duration-150
                            hover:border-forest-200 hover:shadow-card-hover
                            disabled:opacity-50 disabled:active:scale-100 disabled:hover:border-gray-100">
                 {!!p.has_photo && (
-                  <img src={api.photoUrl('produits', p.produit_id, p.photo_updated)} alt=""
+                  <img src={api.photoUrl('produits', p.produit_id, p.photo_updated)} alt="" draggable={false}
                     className="w-full h-24 object-cover rounded-xl mb-2" loading="lazy" />
                 )}
-                <div className="font-semibold text-sm text-gray-900 leading-snug mb-2">{p.nom}</div>
+                <div className="font-semibold text-sm text-gray-900 leading-snug mb-2 pr-6">{p.nom}</div>
                 <div className="flex items-end justify-between">
                   <div>
                     <div className="text-forest-600 font-bold text-base">{p.prix.toFixed(2)} €</div>
@@ -368,6 +437,20 @@ export default function SaisieVente() {
                     style={{ width: `${Math.max(0, Math.min(100, ratio * 100))}%` }} />
                 </div>
               </button>
+              {auPanier > 0 && (
+                <span className="absolute -top-1.5 -left-1.5 min-w-[1.5rem] h-6 px-1.5 rounded-full bg-forest-600 text-white
+                                 text-xs font-bold flex items-center justify-center shadow pointer-events-none"
+                  title="Au panier">
+                  {auPanier}
+                </span>
+              )}
+              <button onClick={() => openModal(p)} disabled={stockOut}
+                aria-label={`Options : ${p.nom}`} title="Quantité, remise, dégustation…"
+                className="absolute top-1.5 right-1.5 w-8 h-8 rounded-full flex items-center justify-center
+                           text-gray-400 bg-white/90 active:bg-gray-100 disabled:opacity-40">
+                <IconMore size={18} />
+              </button>
+              </div>
             )
           })}
         </div>
@@ -394,9 +477,22 @@ export default function SaisieVente() {
                   <span className={`badge ${TYPES.find(t => t.key === item.type)?.color}`}>
                     {TYPES.find(t => t.key === item.type)?.label}
                   </span>
-                  {item.unite === 'carton'
-                    ? <span>{item.quantite} carton{item.quantite > 1 ? 's' : ''} de {item.produit.carton_taille}</span>
-                    : <span>× {item.quantite}</span>}
+                  {item.unite === 'carton' && <span>carton{item.quantite > 1 ? 's' : ''} de {item.produit.carton_taille}</span>}
+                  {quantiteModifiable(item) ? (
+                    <span className="inline-flex items-center gap-1">
+                      <button onClick={() => changerQuantite(item.key, -1)} disabled={item.quantite <= pas(item)}
+                        aria-label={`Diminuer la quantité de ${item.produit.nom}`}
+                        className="w-7 h-7 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center disabled:opacity-30">
+                        <IconMinus size={14} strokeWidth={2.4} />
+                      </button>
+                      <span className="min-w-[1.5rem] text-center text-sm font-semibold text-gray-800">{item.quantite}</span>
+                      <button onClick={() => changerQuantite(item.key, 1)} disabled={plusBloque(item)}
+                        aria-label={`Augmenter la quantité de ${item.produit.nom}`}
+                        className="w-7 h-7 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center disabled:opacity-30">
+                        <IconPlus size={14} strokeWidth={2.4} />
+                      </button>
+                    </span>
+                  ) : <span>× {item.quantite}</span>}
                   {remiseSaisie(item.remise) && (
                     <span className="badge bg-rose-100 text-rose-700">{libelleRemise(remiseSaisie(item.remise))}</span>
                   )}

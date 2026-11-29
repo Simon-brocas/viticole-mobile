@@ -93,6 +93,14 @@ export function baseExport() {
   return d.export()
 }
 
+/** Un vin presque épuisé (3) et un jus de raisin, pour l'ajout en un geste. */
+export function baseUnGeste() {
+  const d = nouvelleBase()
+  const s = ops.createSalon(d, { nom: 'Salon des vins', lieu: 'Tours' }).id
+  articles(d, s, [['Chinon rouge', 9.9, '', 3], ['Jus de raisin', 3.5, '', 100]])
+  return d.export()
+}
+
 /** Cinq articles en trois catégories (+ un sans), un déjà sous le seuil. */
 export function baseCategories() {
   const d = nouvelleBase()

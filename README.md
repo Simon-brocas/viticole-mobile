@@ -11,6 +11,11 @@ Mêmes fonctionnalités que le logiciel de bureau, même interface :
   sélection d'articles et mêmes seuils, stock de départ au choix (restant,
   initial ou vide)
 - Vente avec panier : normale, dégustation (par 0.5), offert, **carton**
+- **Ajout en un geste** : un appui sur un article ajoute 1 unité au panier
+  (pastille du nombre au panier sur la carte) ; appui long, clic droit ou
+  bouton « ⋯ » pour la fenêtre complète (dégustation, carton, quantité,
+  remise). La quantité se modifie dans le panier (+ / −, dans la limite du
+  stock), sauf sur une ligne remisée en € ou au prix fixé
 - **Remises** en %, en €, ou par le **prix final** (on saisit ce que le client
   paie, la remise est calculée) sur un article et/ou sur tout le ticket.
   Après une remise en % ou en €, le prix obtenu s'affiche avec des prix ronds
@@ -147,8 +152,8 @@ automatiquement à la prochaine ouverture avec internet.
 2. le **build** de production ;
 3. les **tests navigateur** (`test/e2e/`) : l'app construite est ouverte dans
    Chromium sur un écran de téléphone et chaque parcours est rejoué (vente,
-   tickets et remises, TVA et remise par le prix, mises à jour, rappel
-   d'export, Récap paginé, Z et
+   ajout en un geste, tickets et remises, TVA et remise par le prix, mises à
+   jour, rappel d'export, Récap paginé, Z et
    comptage, photos, catégories et stock bas, duplication et import du
    catalogue).
 

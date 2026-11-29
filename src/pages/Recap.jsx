@@ -8,6 +8,7 @@ import { localDate } from '../db/operations'
 import { dateCourte } from '../utils/z'
 import { MODES } from '../utils/recu'
 import { IconCash, IconCard, IconCheque, IconDownload, IconTrash, IconReceipt } from '../components/Icons'
+import RappelExport from '../components/RappelExport'
 
 const BADGE = {
   Especes: 'bg-green-100 text-green-800',
@@ -170,6 +171,8 @@ export default function Recap() {
           </div>
         </div>
       )}
+
+      <RappelExport salonId={salon.id} mode="fin" />
 
       {/* Export + filtre */}
       <div className="flex gap-2">

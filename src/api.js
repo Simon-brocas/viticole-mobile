@@ -10,8 +10,19 @@ import {
   photoBytes, savePhoto, dropPhoto,
 } from './db/database'
 import { verifyPassword, hashPassword } from './db/auth'
+import { horodatageUtc } from './utils/sauvegarde'
 
 const SESSION_HOURS = 48
+
+// Dernier export de la base depuis ce téléphone, et rappel reporté (stockage local)
+const CLE_EXPORT = 'dernierExport'
+const CLE_REPORT = 'rappelExport:reporte'
+function lireLocal(cle) {
+  try { return localStorage.getItem(cle) } catch { return null }
+}
+function ecrireLocal(cle, valeur) {
+  try { localStorage.setItem(cle, valeur) } catch { /* stockage indisponible : pas de rappel */ }
+}
 
 /** Exécute une opération de lecture. */
 function read(fn) {
@@ -153,16 +164,39 @@ export const api = {
   },
 
   // ── Données (spécifique mobile) : échange du fichier .db avec le PC ────────
+  /** Exporte la base ; false si la feuille de partage a été annulée (rien d'exporté). */
   exportDbFile: async () => {
     const d = new Date()
     const pad = n => String(n).padStart(2, '0')
     const name = `zeste-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.db`
-    await shareOrDownload(new Blob([exportBytes()], { type: 'application/octet-stream' }), name)
+    const ok = await shareOrDownload(new Blob([exportBytes()], { type: 'application/octet-stream' }), name)
+    // Horodatage pris avant l'export : une vente faite pendant le partage reste à exporter
+    if (ok) ecrireLocal(CLE_EXPORT, horodatageUtc(d))
+    return ok
   },
+
+  /**
+   * Ventes pas encore exportées (tout le téléphone et le salon), date de fin du
+   * salon et rappel reporté, pour les rappels d'export.
+   */
+  etatSauvegarde: (sid = null) => read(db => {
+    const dernierExport = lireLocal(CLE_EXPORT)
+    return {
+      dernierExport,
+      reporteAu: lireLocal(CLE_REPORT),
+      global: ops.getVentesNonExportees(db, dernierExport),
+      salon: sid === null ? null : ops.getVentesNonExportees(db, dernierExport, sid),
+      date_fin: sid === null ? null : ops.queryOne(db, 'SELECT date_fin FROM salons WHERE id = ?', [sid])?.date_fin ?? null,
+    }
+  }),
+  /** « Plus tard » : plus de rappel à l'ouverture jusqu'à demain. */
+  reporterRappelExport: () => ecrireLocal(CLE_REPORT, ops.localDate()),
 
   importDbFile: async file => {
     const bytes = new Uint8Array(await file.arrayBuffer())
     await importBytes(bytes)
+    // Les données viennent d'un fichier : une copie existe déjà hors du téléphone
+    ecrireLocal(CLE_EXPORT, horodatageUtc())
     photoUrlCache.forEach(({ url }) => URL.revokeObjectURL(url))
     photoUrlCache.clear()
   },
@@ -185,9 +219,9 @@ async function shareOrDownload(blob, filename) {
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: filename })
-      return
+      return true
     } catch (e) {
-      if (e.name === 'AbortError') return // l'utilisateur a annulé la feuille de partage
+      if (e.name === 'AbortError') return false // l'utilisateur a annulé la feuille de partage
       // sinon on retombe sur le téléchargement
     }
   }
@@ -200,6 +234,7 @@ async function shareOrDownload(blob, filename) {
   a.remove()
   // Révocation différée : révoquer immédiatement peut annuler le téléchargement
   setTimeout(() => URL.revokeObjectURL(url), 30000)
+  return true
 }
 
 /** Jeton de session local : 'local.<expiration ms>.<uuid>' (48 h comme le desktop). */

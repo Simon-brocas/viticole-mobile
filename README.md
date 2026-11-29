@@ -119,6 +119,13 @@ l'hébergeur ne voit jamais les données, tout reste sur le téléphone.
 mettre le fichier à l'abri (le stockage d'un navigateur peut être effacé si on
 « vide les données de navigation », surtout sur iPhone).
 
+L'app le rappelle d'elle-même : à l'ouverture de la vente quand des ventes
+d'un jour passé n'ont jamais été exportées (« Plus tard » reporte au
+lendemain), et dans le Récap et le Z du jour quand des ventes du salon restent
+à exporter, avec un message appuyé le dernier jour du salon (date de fin).
+La date du dernier export est affichée dans Admin → Données. Un partage
+annulé ne compte pas comme un export.
+
 ## Mettre à jour l'application déployée
 
 Après une modification du code :
@@ -140,7 +147,8 @@ automatiquement à la prochaine ouverture avec internet.
 2. le **build** de production ;
 3. les **tests navigateur** (`test/e2e/`) : l'app construite est ouverte dans
    Chromium sur un écran de téléphone et chaque parcours est rejoué (vente,
-   tickets et remises, TVA et remise par le prix, mises à jour, Récap paginé, Z et
+   tickets et remises, TVA et remise par le prix, mises à jour, rappel
+   d'export, Récap paginé, Z et
    comptage, photos, catégories et stock bas, duplication et import du
    catalogue).
 

@@ -1163,6 +1163,22 @@ export function annulerTicket(db, salonId, ticketId) {
   return { ok: true, numero: ticket.numero }
 }
 
+// ── SAUVEGARDE HORS DU TÉLÉPHONE ──────────────────────────────────────────────
+
+/**
+ * Lignes de vente enregistrées depuis un export (horodatage UTC
+ * 'AAAA-MM-JJ HH:MM:SS', comme ventes.created_at ; null = jamais exporté),
+ * pour tout le téléphone ou un salon → { nb, premiere, derniere } (dates de vente).
+ */
+export function getVentesNonExportees(db, depuis = null, salonId = null) {
+  const conds = []
+  const params = []
+  if (depuis) { conds.push('created_at > ?'); params.push(depuis) }
+  if (salonId !== null) { conds.push('salon_id = ?'); params.push(salonId) }
+  const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
+  return queryOne(db, `SELECT COUNT(*) AS nb, MIN(date) AS premiere, MAX(date) AS derniere FROM ventes ${where}`, params)
+}
+
 // ── STATS ─────────────────────────────────────────────────────────────────────
 
 const STATS_SQL = `

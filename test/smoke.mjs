@@ -10,6 +10,7 @@ import { suggestionsEspeces } from '../src/utils/especes.js'
 import { reconcilierPanier } from '../src/utils/panier.js'
 import { prixArrondis } from '../src/utils/remise.js'
 import { libelleVersion } from '../src/utils/version.js'
+import { horodatageUtc, rappelJourPasse, rappelFinDeJournee, texteDernierExport } from '../src/utils/sauvegarde.js'
 import { zTexte, detailArticle, dateLongue } from '../src/utils/z.js'
 import { libelleCoupure, totalDetail, lireEcart, ecartSigne, GROUPES } from '../src/utils/comptage.js'
 import { libelleRemise, texteRemise, tvaTicket, quantiteLigne, paiementTexte, recuTexte } from '../src/utils/recu.js'
@@ -875,6 +876,48 @@ console.log('— Version affichée')
   ok(/^27 novembre 2026 à \d\d:08 · 7e89ba5$/.test(v), `date en toutes lettres, heure locale, commit (${v})`)
   ok(libelleVersion(null) === 'inconnue' && libelleVersion({ date: 'x' }) === 'inconnue', 'version absente ou illisible : « inconnue »')
   ok(!libelleVersion({ date: '2026-11-27T12:00:00Z' }).includes('·'), 'sans commit : pas de séparateur')
+}
+
+console.log('— Rappel d’export de la base')
+{
+  const d = new SQL.Database()
+  ops.initSchema(d)
+  const s1 = ops.createSalon(d, { nom: 'S1' }).id
+  const s2 = ops.createSalon(d, { nom: 'S2' }).id
+  const p = ops.createProduit(d, { nom: 'Vin', prix: 10 }).id
+  const vente = (salon, date, creee) => d.run(`INSERT INTO ventes (salon_id, produit_id, quantite, nb_bouteilles, total, date, heure, created_at)
+    VALUES (?, ?, 1, 1, 10, ?, '10:00', ?)`, [salon, p, date, creee])
+  vente(s1, '2026-11-27', '2026-11-27 09:00:00')
+  vente(s1, '2026-11-28', '2026-11-28 09:00:00')
+  vente(s2, '2026-11-29', '2026-11-29 09:00:00')
+  const e = (depuis, salon = null) => JSON.stringify(ops.getVentesNonExportees(d, depuis, salon))
+  ok(e(null) === '{"nb":3,"premiere":"2026-11-27","derniere":"2026-11-29"}', 'jamais exporté : toutes les ventes')
+  ok(e('2026-11-27 18:00:00') === '{"nb":2,"premiere":"2026-11-28","derniere":"2026-11-29"}', 'depuis un export : les suivantes seulement')
+  ok(e('2026-11-27 18:00:00', s1) === '{"nb":1,"premiere":"2026-11-28","derniere":"2026-11-28"}', 'filtré par salon')
+  ok(e('2026-11-30 00:00:00').startsWith('{"nb":0'), 'tout exporté : 0')
+  ok(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(horodatageUtc()) && horodatageUtc(new Date('2026-11-29T17:02:03Z')) === '2026-11-29 17:02:03',
+    'horodatage UTC au format de created_at')
+  d.close()
+
+  const J = '2026-11-29'
+  ok(rappelJourPasse({ nb: 2, premiere: '2026-11-28', derniere: '2026-11-28' }, J).texte ===
+    'Les ventes du 28/11 ne sont enregistrées que sur ce téléphone.', 'ouverture : ventes d’hier')
+  ok(rappelJourPasse({ nb: 5, premiere: '2026-11-26', derniere: J }, J).texte.includes('depuis le 26/11'), 'ouverture : plusieurs jours')
+  ok(rappelJourPasse({ nb: 3, premiere: J, derniere: J }, J) === null, 'ventes du jour seulement : pas de rappel à l’ouverture')
+  ok(rappelJourPasse({ nb: 2, premiere: '2026-11-28', derniere: '2026-11-28' }, J, J) === null &&
+     rappelJourPasse({ nb: 2, premiere: '2026-11-28', derniere: '2026-11-28' }, J, '2026-11-28') !== null,
+    '« Plus tard » vaut pour la journée')
+  ok(rappelJourPasse({ nb: 0, premiere: null, derniere: null }, J) === null, 'rien à exporter : pas de rappel')
+  const fin = (nb, date_fin) => rappelFinDeJournee({ nb, premiere: J, derniere: J }, { date_fin }, J)
+  ok(fin(1, J).fin && fin(1, J).texte === 'Dernier jour du salon : exportez la base avant de partir (1 ligne de vente pas encore exportée).',
+    'fin de journée : dernier jour du salon')
+  ok(fin(3, '2026-11-28').texte.startsWith('Salon terminé') && fin(3, '2026-11-28').texte.includes('3 lignes de vente pas encore exportées'),
+    'salon terminé, pluriel')
+  ok(!fin(2, '').fin && fin(2, '').texte === '2 lignes de vente pas encore exportées : pensez à exporter la base en fin de journée.',
+    'salon sans date de fin : rappel discret')
+  ok(fin(0, J) === null, 'tout exporté : pas de rappel')
+  ok(/^Dernier export : le \d\d\/\d\d à \d\d:\d\d$/.test(texteDernierExport('2026-11-29 17:02:03')) &&
+     texteDernierExport(null) === 'Aucun export depuis ce téléphone', 'texte du dernier export')
 }
 
 console.log(`\n${passed} réussis, ${failed} échoués`)

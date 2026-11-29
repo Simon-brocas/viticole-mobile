@@ -111,6 +111,7 @@ export const api = {
   // date (AAAA-MM-JJ) facultative : statistiques d'une seule journée
   getStats: (sid, date = null) => read(db => ops.getStats(db, sid, date)),
   getZ: (sid, date) => read(db => ops.getZ(db, sid, date)),
+  getTableauDeBord: (sid, date = null) => read(db => ops.getTableauDeBord(db, sid, date)),
 
   getCaisse: sid => read(db => ops.getCaisse(db, sid)),
   setCaisse: (sid, d) => write(db => ops.setCaisse(db, sid, d)),

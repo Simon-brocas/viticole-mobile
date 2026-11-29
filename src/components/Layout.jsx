@@ -5,12 +5,13 @@ import Logo from './Logo'
 import { DropdownMenu, MenuItem, MenuSeparator } from './Menu'
 import {
   IconTag, IconClipboard, IconArchive, IconCoins,
-  IconChevronDown, IconSwap, IconPower, IconSettings,
+  IconChevronDown, IconSwap, IconPower, IconSettings, IconChart,
 } from './Icons'
 
 const tabs = [
   { to: '/vente',  Icon: IconTag,       label: 'Vente' },
   { to: '/recap',  Icon: IconClipboard, label: 'Récap' },
+  { to: '/bilan',  Icon: IconChart,     label: 'Bilan' },
   { to: '/stocks', Icon: IconArchive,   label: 'Stocks' },
   { to: '/caisse', Icon: IconCoins,     label: 'Caisse' },
 ]

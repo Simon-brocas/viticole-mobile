@@ -1,8 +1,10 @@
 /**
  * Export Excel — reproduction fidèle des 3 onglets générés par openpyxl
- * côté desktop (Récap ventes / Stocks / Fond de caisse), avec les mêmes styles.
+ * côté desktop (Récap ventes / Stocks / Fond de caisse), avec les mêmes styles,
+ * plus un 4e onglet propre au mobile : Tickets.
  */
 import ExcelJS from 'exceljs'
+import { tauxDesTickets, enTetesTickets, ligneTicket, totauxTickets } from './utils/tickets-excel.js'
 
 const H_FONT = { bold: true, color: { argb: 'FFFFFFFF' } }
 const H_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2F855A' } }
@@ -18,7 +20,7 @@ function styleHeader(ws, ncols) {
   }
 }
 
-export async function buildWorkbook({ ventes, salonProduits, stats, caisse }) {
+export async function buildWorkbook({ ventes, salonProduits, stats, caisse, tickets = [] }) {
   const wb = new ExcelJS.Workbook()
 
   // ── Feuille 1 : Récap ventes ────────────────────────────────────────────────
@@ -88,6 +90,28 @@ export async function buildWorkbook({ ventes, salonProduits, stats, caisse }) {
     ws3.addRow([row.date, row.montant_initial, row.especes_encaissees, row.solde])
   }
   for (let i = 1; i <= 4; i++) ws3.getColumn(i).width = 24
+
+  // ── Feuille 4 : Tickets (propre au mobile) ───────────────────────────────────
+  // Une ligne par ticket : remises, TVA par taux, répartition du paiement.
+  const ws4 = wb.addWorksheet('Tickets')
+  const taux = tauxDesTickets(tickets)
+  const entetes = enTetesTickets(taux)
+  ws4.addRow(entetes)
+  styleHeader(ws4, entetes.length)
+  for (const t of tickets) {
+    const row = ws4.addRow(ligneTicket(t, taux))
+    if (t.annule) row.font = { italic: true, color: { argb: 'FF9CA3AF' } }
+  }
+  if (tickets.length > 0) {
+    ws4.addRow([])
+    ws4.addRow(totauxTickets(tickets, taux)).font = { bold: true }
+  }
+  entetes.forEach((titre, i) => {
+    const col = ws4.getColumn(i + 1)
+    col.width = titre === 'Articles' ? 48 : titre === 'Statut' ? 26 : Math.max(10, titre.length + 2)
+    if (titre.endsWith('(€)')) col.numFmt = MONEY
+  })
+  ws4.views = [{ state: 'frozen', ySplit: 1 }]
 
   return wb.xlsx.writeBuffer()
 }

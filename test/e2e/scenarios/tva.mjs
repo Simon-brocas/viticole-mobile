@@ -5,7 +5,7 @@ import { baseTva } from '../bases.mjs'
 export const titre = 'TVA et remise par le prix'
 
 export default async function ({ browser, url, check }) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR' })
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', acceptDownloads: true })
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin })
   const page = await pageAvecBase(ctx, url, baseTva())
   await connecter(page, url, 'Salon des vins')
@@ -87,6 +87,20 @@ export default async function ({ browser, url, check }) {
   await page.getByRole('link', { name: 'Récap' }).click()
   await page.getByText('HT 25.75 € · TVA 4.25 €').waitFor()
   check(true, 'Récap : HT 25.75 € · TVA 4.25 €')
+  // Export Excel : onglet Tickets (remise, TVA par taux, paiement)
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Excel', exact: true }).click()])
+  const ExcelJS = (await import('exceljs')).default
+  const wb = new ExcelJS.Workbook()
+  await wb.xlsx.readFile(await dl.path())
+  const ft = wb.getWorksheet('Tickets')
+  const entetes = ft?.getRow(1).values.slice(1) ?? []
+  const valeur = nom => ft.getRow(2).values.slice(1)[entetes.indexOf(nom)]
+  check(ft && valeur('N°') === 1 && valeur('Articles') === 'Chinon rouge ×3 ; Jus de raisin ×2' && valeur('Total TTC (€)') === 30 &&
+    valeur('Détail remise ticket') === 'prix 30.00 €' && valeur('Paiement') === 'CB',
+    `Excel, onglet Tickets : n°1, articles, total 30.00, remise (${ft ? ft.getRow(2).values.slice(1, 9).join(' | ') : 'onglet absent'})`)
+  check(valeur('Total HT (€)') === 25.75 && valeur('TVA 20 % (€)') === 3.91 && valeur('TVA 5,5 % (€)') === 0.34,
+    'Excel, onglet Tickets : HT 25.75, TVA 20 % 3.91, TVA 5,5 % 0.34')
+
   await page.getByRole('button', { name: 'Z du jour' }).click()
   const z = page.getByRole('dialog', { name: 'Z de caisse' })
   await z.getByText("Chiffre d'affaires").waitFor()

@@ -133,7 +133,12 @@ annulé ne compte pas comme un export.
 
 ## Mettre à jour l'application déployée
 
-Après une modification du code :
+**Automatique** : chaque modification de `main` (la fusion d'une pull
+request) est mise en ligne par GitHub dès que les tests sont verts (workflow
+« Tests », étape « deploiement »). Rien à lancer à la main ; si un test
+échoue, rien n'est déployé.
+
+À la main, si besoin (depuis un ordinateur avec accès au dépôt) :
 
 ```
 npm run deploy
@@ -141,7 +146,8 @@ npm run deploy
 
 (tests métier, build, puis push sur la branche `gh-pages` ; le déploiement
 est annulé si un test échoue). L'app installée sur les téléphones se met à jour
-automatiquement à la prochaine ouverture avec internet.
+d'elle-même : à l'ouverture, au retour à l'écran et toutes les heures, avec
+internet.
 
 ## Tests automatiques
 

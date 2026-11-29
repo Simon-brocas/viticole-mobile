@@ -26,6 +26,11 @@ Mêmes fonctionnalités que le logiciel de bureau, même interface :
 - **Tickets** numérotés par salon : reçu à partager ou imprimer / PDF,
   annulation du ticket entier (stock restauré, ticket gardé « annulé »)
 - Paiement Espèces (rendu monnaie), CB, Chèque, **Mixte** (validations bloquantes)
+- **Son et vibration à la validation** : deux notes qui montent et une
+  vibration brève pour une vente enregistrée, deux notes graves et trois
+  secousses pour une vente refusée. Réglable par téléphone (Admin → Données,
+  avec un bouton « Tester »). L'iPhone ne permet pas aux apps web de vibrer :
+  le son seul y fait le retour, coupé par le mode silencieux
 - Récap : CA global / par mode, compteurs, liste par ticket (les lignes saisies
   sur le PC restent supprimables à l'unité) ;
   le filtre par date recalcule les totaux de la journée
@@ -158,7 +163,7 @@ internet.
 2. le **build** de production ;
 3. les **tests navigateur** (`test/e2e/`) : l'app construite est ouverte dans
    Chromium sur un écran de téléphone et chaque parcours est rejoué (vente,
-   ajout en un geste, tickets et remises, TVA et remise par le prix, mises à
+   ajout en un geste, son et vibration, tickets et remises, TVA et remise par le prix, mises à
    jour, rappel d'export, Récap paginé, Z et
    comptage, photos, catégories et stock bas, duplication et import du
    catalogue).

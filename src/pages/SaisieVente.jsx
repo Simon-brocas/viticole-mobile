@@ -13,6 +13,7 @@ import {
   SANS_CATEGORIE, STOCK_BAS,
 } from '../utils/stock'
 import RappelExport from '../components/RappelExport'
+import { preparerSon, signalerVente, signalerRefus } from '../retour'
 import {
   IconSearch, IconCart, IconBox, IconTag, IconCheck, IconX, IconPlus, IconMinus,
   IconCash, IconCard, IconCheque, IconSplit, IconReceipt, IconAlert, IconMore,
@@ -237,24 +238,27 @@ export default function SaisieVente() {
 
   const valider = async () => {
     if (panier.length === 0 || sending) return
+    preparerSon() // pendant l'appui : sinon le navigateur bloque le son qui suit
+    // Vente refusée : message + son et vibration de refus
+    const refuser = msg => { showError(msg); signalerRefus() }
     if (calcErreur) {
-      showError(calcErreur)
+      refuser(calcErreur)
       return
     }
 
     if (showPayment) {
       if (modePaiement === 'Especes') {
         if (espClient === '') {
-          showError('Veuillez saisir le montant remis par le client.')
+          refuser('Veuillez saisir le montant remis par le client.')
           return
         }
         if (espRemis < totalPanier) {
-          showError(`Montant insuffisant. Il manque ${(totalPanier - espRemis).toFixed(2)} €`)
+          refuser(`Montant insuffisant. Il manque ${(totalPanier - espRemis).toFixed(2)} €`)
           return
         }
       }
       if (modePaiement === 'Mixte' && Math.abs(ecartMixte) > 0.01) {
-        showError(`Le total des paiements (${totalMixte.toFixed(2)} €) ne correspond pas au total (${totalPanier.toFixed(2)} €)`)
+        refuser(`Le total des paiements (${totalMixte.toFixed(2)} €) ne correspond pas au total (${totalPanier.toFixed(2)} €)`)
         return
       }
     }
@@ -285,13 +289,14 @@ export default function SaisieVente() {
         } : {}),
       })
       viderPanier()
+      signalerVente()
       setFlash(res.ticket ? `Ticket n°${res.ticket.numero} enregistré` : 'Vente enregistrée')
       setTimeout(() => setFlash(''), 2500)
       if (res.ticket) setDernierTicket(res.ticket)
       setAlerteStock(messageAlertes(alertesFranchies(produits, vendus)))
       await loadProduits()
     } catch (e) {
-      showError(e.message || 'Erreur lors de l\'enregistrement.')
+      refuser(e.message || 'Erreur lors de l\'enregistrement.')
     } finally {
       setSending(false)
     }

@@ -9,6 +9,7 @@ import { TAUX_TVA, TVA_DEFAUT } from '../db/operations'
 import { rechercherMiseAJour, derniereVerification } from '../maj'
 import { libelleVersion } from '../utils/version'
 import { texteDernierExport } from '../utils/sauvegarde'
+import { preferencesRetour, enregistrerPreferencesRetour, vibrationDisponible, testerRetour } from '../retour'
 import {
   IconTag, IconClipboard, IconLock, IconBox, IconCamera, IconImage,
   IconPencil, IconArchive, IconRestore, IconPlus, IconX,
@@ -601,6 +602,40 @@ function VersionApp() {
   )
 }
 
+/** Son et vibration à la validation d'une vente : réglage propre à ce téléphone. */
+function RetourValidation() {
+  const [prefs, setPrefs] = useState(preferencesRetour)
+  const vibre = vibrationDisponible()
+  const changer = (cle, valeur) => {
+    const p = { ...prefs, [cle]: valeur }
+    setPrefs(p)
+    enregistrerPreferencesRetour(p)
+  }
+  const interrupteur = ({ cle, label, aide, disabled }) => (
+    <label className={`flex items-start justify-between gap-3 py-1 ${disabled ? 'opacity-50' : ''}`}>
+      <span>
+        <span className="text-sm text-gray-800">{label}</span>
+        {aide && <span className="block text-xs text-gray-500">{aide}</span>}
+      </span>
+      <input type="checkbox" className="mt-1 w-5 h-5 accent-forest-600 shrink-0" disabled={disabled}
+        checked={!disabled && prefs[cle]} onChange={e => changer(cle, e.target.checked)} />
+    </label>
+  )
+  return (
+    <div className="card space-y-2">
+      <h3 className="font-semibold">À la validation d’une vente</h3>
+      <p className="text-xs text-gray-500">
+        Pour savoir sans regarder l’écran si la vente est enregistrée ou refusée. Réglage propre à ce téléphone.
+      </p>
+      {interrupteur({ cle: 'son', label: 'Son',
+        aide: 'Deux notes qui montent : enregistrée · qui descendent : refusée. Coupé par le mode silencieux.' })}
+      {interrupteur({ cle: 'vibration', label: 'Vibration', disabled: !vibre,
+        aide: vibre ? 'Brève : enregistrée · trois secousses : refusée.' : 'Non disponible sur ce téléphone (l’iPhone ne le permet pas aux apps web).' })}
+      <button onClick={testerRetour} className="btn-secondary w-full text-sm py-2">Tester</button>
+    </div>
+  )
+}
+
 function DonneesAdmin() {
   const [backups, setBackups] = useState([])
   const [storage, setStorage] = useState(null)
@@ -689,6 +724,8 @@ function DonneesAdmin() {
       )}
 
       <VersionApp />
+
+      <RetourValidation />
 
       <div className="card space-y-3">
         <h3 className="font-semibold">Échange avec le PC</h3>

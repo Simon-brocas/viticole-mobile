@@ -1,6 +1,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { execSync } from 'child_process'
+
+// Version affichée dans Admin → Données : date du build + commit
+const commit = (() => {
+  try { return execSync('git rev-parse --short HEAD').toString().trim() } catch { return '' }
+})()
+const VERSION = { date: new Date().toISOString(), commit }
 
 // Hébergé sur GitHub Pages sous https://simon-brocas.github.io/viticole-mobile/
 // (l'URL garde le nom du dépôt : la changer casserait les PWA déjà installées)
@@ -8,6 +15,9 @@ const BASE = '/viticole-mobile/'
 
 export default defineConfig({
   base: BASE,
+  define: {
+    __APP_VERSION__: JSON.stringify(VERSION),
+  },
   plugins: [
     react(),
     VitePWA({

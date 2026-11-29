@@ -1,12 +1,12 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { registerSW } from 'virtual:pwa-register'
+import { demarrerMisesAJour } from './maj'
 import App from './App'
 import { initDatabase } from './db/database'
 import './index.css'
 
-// Service worker PWA : précache l'app entière, mise à jour automatique
-registerSW({ immediate: true })
+// Service worker PWA : précache l'app entière, mise à jour automatique (voir maj.js)
+demarrerMisesAJour()
 
 const root = ReactDOM.createRoot(document.getElementById('root'))
 

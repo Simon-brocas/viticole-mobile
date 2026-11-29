@@ -6,6 +6,8 @@ import { resizeImage } from '../utils/image'
 import ImportCatalogue from '../components/ImportCatalogue'
 import { tauxTexte } from '../utils/z'
 import { TAUX_TVA, TVA_DEFAUT } from '../db/operations'
+import { rechercherMiseAJour, derniereVerification } from '../maj'
+import { libelleVersion } from '../utils/version'
 import {
   IconTag, IconClipboard, IconLock, IconBox, IconCamera, IconImage,
   IconPencil, IconArchive, IconRestore, IconPlus, IconX,
@@ -554,6 +556,48 @@ function fmtBackupKey(key) {
   return `${m[3]}/${m[2]}/${m[1]} à ${m[4]}:${m[5]}`
 }
 
+// Fixée au build (vite.config.js) ; absente hors build Vite
+const VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : null
+
+const ETATS_MAJ = {
+  recherche: 'Recherche en cours…',
+  maj: 'Nouvelle version trouvée : installation, l’app va se recharger…',
+  'a-jour': 'L’app est à jour.',
+  'hors-ligne': 'Pas de connexion internet : réessayez une fois connecté.',
+  indisponible: 'Mises à jour indisponibles dans ce navigateur (navigation privée ?).',
+}
+
+function VersionApp() {
+  const [etat, setEtat] = useState(null)
+  const [verif, setVerif] = useState(derniereVerification())
+  const rechercher = async () => {
+    setEtat('recherche')
+    const res = await rechercherMiseAJour({ force: true })
+    setEtat(res)
+    setVerif(derniereVerification())
+  }
+  return (
+    <div className="card space-y-2">
+      <h3 className="font-semibold">Version de l’app</h3>
+      <p className="text-sm text-gray-700">Version du {libelleVersion(VERSION)}</p>
+      <p className="text-xs text-gray-500">
+        Les mises à jour s’installent seules quand l’app est ouverte avec internet.
+        {verif && ` Dernière vérification à ${verif.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`}
+      </p>
+      <button onClick={rechercher} disabled={etat === 'recherche' || etat === 'maj'}
+        className="btn-secondary w-full inline-flex items-center justify-center gap-2">
+        <IconRestore size={16} />
+        Rechercher une mise à jour
+      </button>
+      {etat && (
+        <p role="status" className={`text-sm ${etat === 'a-jour' || etat === 'maj' ? 'text-forest-600' : 'text-gray-600'}`}>
+          {ETATS_MAJ[etat]}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function DonneesAdmin() {
   const [backups, setBackups] = useState([])
   const [storage, setStorage] = useState(null)
@@ -637,6 +681,8 @@ function DonneesAdmin() {
           {success}
         </div>
       )}
+
+      <VersionApp />
 
       <div className="card space-y-3">
         <h3 className="font-semibold">Échange avec le PC</h3>

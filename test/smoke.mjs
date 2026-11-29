@@ -9,6 +9,7 @@ import { backupsToDelete } from '../src/db/backups.js'
 import { suggestionsEspeces } from '../src/utils/especes.js'
 import { reconcilierPanier } from '../src/utils/panier.js'
 import { prixArrondis } from '../src/utils/remise.js'
+import { libelleVersion } from '../src/utils/version.js'
 import { zTexte, detailArticle, dateLongue } from '../src/utils/z.js'
 import { libelleCoupure, totalDetail, lireEcart, ecartSigne, GROUPES } from '../src/utils/comptage.js'
 import { libelleRemise, texteRemise, tvaTicket, quantiteLigne, paiementTexte, recuTexte } from '../src/utils/recu.js'
@@ -866,6 +867,14 @@ console.log('— Prix ronds proposés après une remise')
   ok(txt(prixArrondis(29.7 * 0.95)) === '28.20,28.00', 'flottants : 28.215 arrondi au centime avant (28.20)')
   // Le prix choisi devient une remise « prix » : la remise suit au centime
   ok(ops.montantRemise(ops.normaliserRemise({ type: 'prix', valeur: '15.20' }), 16.07) === 0.87, '16.07 au prix de 15.20 : remise 0.87')
+}
+
+console.log('— Version affichée')
+{
+  const v = libelleVersion({ date: '2026-11-27T07:08:00Z', commit: '7e89ba5' })
+  ok(/^27 novembre 2026 à \d\d:08 · 7e89ba5$/.test(v), `date en toutes lettres, heure locale, commit (${v})`)
+  ok(libelleVersion(null) === 'inconnue' && libelleVersion({ date: 'x' }) === 'inconnue', 'version absente ou illisible : « inconnue »')
+  ok(!libelleVersion({ date: '2026-11-27T12:00:00Z' }).includes('·'), 'sans commit : pas de séparateur')
 }
 
 console.log(`\n${passed} réussis, ${failed} échoués`)

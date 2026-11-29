@@ -105,7 +105,14 @@ Sur le téléphone :
 - **iPhone (Safari)** : ouvrir l'URL → Partager → **« Sur l'écran d'accueil »**
 
 L'icône apparaît comme une vraie app, en plein écran, et fonctionne ensuite
-sans réseau. Chaque personne qui installe l'app a **sa propre base locale** —
+sans réseau.
+
+**Mises à jour** : l'app cherche une nouvelle version à l'ouverture, à chaque
+retour à l'écran et toutes les heures (avec internet). Une nouvelle version
+s'installe seule et l'app se recharge, le panier en cours est conservé ; elle
+attend qu'aucune fenêtre ni saisie ne soit en cours. La version installée
+(date et commit) est affichée dans **Admin → Données**, avec un bouton
+« Rechercher une mise à jour ». Chaque personne qui installe l'app a **sa propre base locale** —
 l'hébergeur ne voit jamais les données, tout reste sur le téléphone.
 
 💡 Conseil : après chaque salon, faites **Admin → Données → Exporter** pour
@@ -133,7 +140,7 @@ automatiquement à la prochaine ouverture avec internet.
 2. le **build** de production ;
 3. les **tests navigateur** (`test/e2e/`) : l'app construite est ouverte dans
    Chromium sur un écran de téléphone et chaque parcours est rejoué (vente,
-   tickets et remises, TVA et remise par le prix, Récap paginé, Z et
+   tickets et remises, TVA et remise par le prix, mises à jour, Récap paginé, Z et
    comptage, photos, catégories et stock bas, duplication et import du
    catalogue).
 

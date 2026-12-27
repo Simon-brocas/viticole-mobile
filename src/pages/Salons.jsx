@@ -16,7 +16,8 @@ const CHOIX_STOCKS = [
 
 function fmt(d) {
   if (!d) return ''
-  return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
+  // Midi : la date seule serait lue en UTC et reculerait d'un jour à l'ouest (Antilles, Québec)
+  return new Date(`${d}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export default function Salons() {

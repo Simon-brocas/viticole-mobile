@@ -203,6 +203,9 @@ export default function SaisieVente() {
     setRemiseTicket(BROUILLON_VIDE.remiseTicket)
   }
 
+  // Sans ligne payante, ni paiement ni remise sur le ticket (même saisie avant)
+  const showPayment = panier.some(i => i.type === 'normal')
+
   // Remises : même calcul que l'enregistrement (operations.calculerRemises).
   // Arrondi au centime : 3 × 9.90 donnerait 29.700000000000003 et refuserait 29.70 €
   let calc = null
@@ -211,7 +214,7 @@ export default function SaisieVente() {
     calc = calculerRemises(panier.map(i => ({
       type_quantite: i.type, prix_unitaire: itemPrix(i), quantite: i.quantite,
       remise: normaliserRemise(remiseSaisie(i.remise)),
-    })), normaliserRemise(remiseSaisie(remiseTicket)))
+    })), showPayment ? normaliserRemise(remiseSaisie(remiseTicket)) : null)
   } catch (e) {
     calcErreur = e.message
   }
@@ -233,8 +236,6 @@ export default function SaisieVente() {
   const modalPlusBloque = modal
     ? itemUnites({ ...modal, quantite: modal.quantite + step(modal) }) > modalDispo + 1e-9
     : false
-
-  const showPayment = panier.some(i => i.type === 'normal')
 
   const valider = async () => {
     if (panier.length === 0 || sending) return

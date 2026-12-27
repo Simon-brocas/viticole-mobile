@@ -13,7 +13,7 @@ import { libelleVersion } from '../src/utils/version.js'
 import { lirePreferencesRetour, SON_SUCCES, SON_REFUS } from '../src/utils/retour.js'
 import { heureForte, classerArticles, plageHeure, pourcent } from '../src/utils/bilan.js'
 import { tauxDesTickets, resumeArticles, enTetesTickets, ligneTicket, totauxTickets } from '../src/utils/tickets-excel.js'
-import { horodatageUtc, rappelJourPasse, rappelFinDeJournee, texteDernierExport } from '../src/utils/sauvegarde.js'
+import { horodatageUtc, rappelJourPasse, rappelFinDeJournee, texteDernierExport, libelleSauvegarde } from '../src/utils/sauvegarde.js'
 import { zTexte, detailArticle, dateLongue } from '../src/utils/z.js'
 import { libelleCoupure, totalDetail, lireEcart, ecartSigne, GROUPES } from '../src/utils/comptage.js'
 import { libelleRemise, texteRemise, tvaTicket, quantiteLigne, paiementTexte, recuTexte } from '../src/utils/recu.js'
@@ -1050,6 +1050,25 @@ console.log('— Tableau de bord')
      vide.gratuits.part_ca === null, 'salon sans vente : rien à afficher')
   throws(() => ops.getTableauDeBord(d, s, '28/11'), 'date invalide refusée', 'Date invalide')
   ok(pourcent(13.2) === '13,2 %', 'pourcentage à la française')
+  d.close()
+}
+
+// ── Jours avec espèces sans fond de caisse ───────────────────────────────────
+{
+  const d = new SQL.Database()
+  ops.initSchema(d)
+  const s = ops.createSalon(d, { nom: 'Sans fond' }).id
+  const p = ops.createProduit(d, { nom: 'Vin', prix: 10 }).id
+  ops.updateSalonProduit(d, s, p, { selectionne: 1, stock_initial: 50, stock_restant: 50 })
+  const v = (date, paiement) => ops.ajouterVente(d, s, { date, heure: '10:00', items: [{ produit_id: p, quantite: 1 }], ...paiement })
+  v('2026-12-01', { mode_paiement: 'Especes' })
+  v('2026-12-02', { mode_paiement: 'Mixte', montant_especes: 4, montant_cb: 6 })
+  v('2026-12-03', { mode_paiement: 'CB' })
+  const texte = () => ops.getJoursSansFond(d, s).map(j => `${j.date}:${j.especes}`).join()
+  ok(texte() === '2026-12-01:10,2026-12-02:4', `espèces et part espèces du mixte, pas la CB (${texte()})`)
+  ops.setCaisse(d, s, { date: '2026-12-01', montant_initial: 0 })
+  ok(texte() === '2026-12-02:4', 'fond saisi, même à 0 : jour retiré')
+  ok(libelleSauvegarde('viticole-2026-12-01-09-05-00') === '01/12/2026 à 09:05' && libelleSauvegarde('x') === 'x', 'date d’une sauvegarde')
   d.close()
 }
 

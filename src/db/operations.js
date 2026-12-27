@@ -1354,6 +1354,17 @@ export function getCaisse(db, salonId) {
   })
 }
 
+/** Jours avec des espèces encaissées mais sans fond de caisse saisi (absents de getCaisse). */
+export function getJoursSansFond(db, salonId) {
+  return queryAll(db, `
+    SELECT date, SUM(CASE WHEN mode_paiement='Especes' THEN total ELSE montant_especes END) AS especes
+    FROM ventes
+    WHERE salon_id = ? AND type_quantite = 'normal' AND mode_paiement IN ('Especes', 'Mixte')
+      AND date NOT IN (SELECT date FROM fond_caisse WHERE salon_id = ?)
+    GROUP BY date HAVING especes > 0 ORDER BY date
+  `, [salonId, salonId]).map(j => ({ date: j.date, especes: round2(j.especes) }))
+}
+
 export function setCaisse(db, salonId, data) {
   const date = data.date || ''
   if (!isDate(date)) throw new ApiError('Date invalide.')

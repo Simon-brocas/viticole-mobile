@@ -2,50 +2,69 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { demarrerMisesAJour } from './maj'
 import App from './App'
-import { initDatabase } from './db/database'
+import EcranDemarrage from './components/EcranDemarrage'
+import { initDatabase, mettreEnPause, sauvegardeSaine, remplacerBaseIllisible } from './db/database'
+import { prendreVerrou, reprendreIci, repriseDemandee } from './verrou'
+import { libelleSauvegarde } from './utils/sauvegarde'
 import './index.css'
 
 // Service worker PWA : précache l'app entière, mise à jour automatique (voir maj.js)
 demarrerMisesAJour()
 
 const root = ReactDOM.createRoot(document.getElementById('root'))
+const recharger = () => window.location.reload()
 
-// La base SQLite locale doit être prête avant le premier rendu
-initDatabase()
-  .then(() => {
+/** L'app vient d'être ouverte dans une autre page : celle-ci ne doit plus rien écrire. */
+function surPerte() {
+  mettreEnPause()
+  root.render(
+    <EcranDemarrage titre="Zeste est ouvert ailleurs" action="Utiliser ici" onAction={reprendreIci}>
+      L’app a été ouverte dans une autre fenêtre de ce téléphone. Cette page est en pause pour protéger vos ventes.
+    </EcranDemarrage>
+  )
+}
+
+async function demarrer(forcer) {
+  if (!await prendreVerrou({ forcer, surPerte })) {
+    root.render(
+      <EcranDemarrage titre="Zeste est déjà ouvert" action="Utiliser ici" onAction={() => demarrer(true)}>
+        L’app est ouverte dans une autre fenêtre de ce téléphone. Une seule peut servir à la fois, pour ne perdre aucune vente.
+      </EcranDemarrage>
+    )
+    return
+  }
+  try {
+    // La base SQLite locale doit être prête avant le premier rendu
+    await initDatabase()
     root.render(
       <React.StrictMode>
         <App />
       </React.StrictMode>
     )
-  })
-  .catch(err => {
+  } catch (err) {
     console.error(err)
+    await ecranErreur(err)
+  }
+}
+
+async function ecranErreur(err) {
+  const cle = err.baseIllisible ? await sauvegardeSaine().catch(() => null) : null
+  if (cle) {
+    const restaurer = () => remplacerBaseIllisible(cle).then(recharger, ecranErreur)
     root.render(
-      <div style={{
-        minHeight: '100vh', display: 'flex', flexDirection: 'column',
-        alignItems: 'center', justifyContent: 'center', padding: 24,
-        background: 'linear-gradient(160deg,#102d20 0%,#1e5038 45%,#276749 100%)',
-        color: '#fff', textAlign: 'center',
-        fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-      }}>
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"
-          style={{ marginBottom: 12 }} aria-hidden="true">
-          <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
-          <path d="M12 9v4M12 17h.01" />
-        </svg>
-        <div style={{ fontWeight: 700, fontSize: 18 }}>Impossible d'ouvrir la base de données</div>
-        <p style={{ fontSize: 14, color: 'rgba(167,243,208,0.8)', marginTop: 8, maxWidth: 320 }}>
-          Vérifiez que le navigateur autorise le stockage local
-          (la navigation privée peut le bloquer), puis rechargez la page.
-        </p>
-        <button onClick={() => window.location.reload()} style={{
-          marginTop: 20, padding: '10px 24px', borderRadius: 12, border: 'none',
-          background: '#2f855a', color: '#fff', fontWeight: 600, fontSize: 15,
-        }}>
-          Recharger
-        </button>
-      </div>
+      <EcranDemarrage titre="La base de données est illisible" action={`Restaurer la sauvegarde du ${libelleSauvegarde(cle)}`}
+        onAction={restaurer}>
+        Une sauvegarde automatique est disponible. Les ventes faites après cette sauvegarde ne s’y trouvent pas.
+      </EcranDemarrage>
     )
-  })
+    return
+  }
+  root.render(
+    <EcranDemarrage titre="Impossible d’ouvrir la base de données" action="Recharger" onAction={recharger}>
+      Vérifiez que le navigateur autorise le stockage local
+      (la navigation privée peut le bloquer), puis rechargez la page.
+    </EcranDemarrage>
+  )
+}
+
+demarrer(repriseDemandee())

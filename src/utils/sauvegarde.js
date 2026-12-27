@@ -56,3 +56,9 @@ export function texteDernierExport(stamp) {
   const pad = n => String(n).padStart(2, '0')
   return `Dernier export : le ${pad(d.getDate())}/${pad(d.getMonth() + 1)} à ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
+
+/** Clé de sauvegarde 'zeste-2026-07-25-14-30-00' → « 25/07/2026 à 14:30 » (préfixe quelconque). */
+export function libelleSauvegarde(cle) {
+  const m = cle.match(/^[a-z]+-(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})$/)
+  return m ? `${m[3]}/${m[2]}/${m[1]} à ${m[4]}:${m[5]}` : cle
+}

@@ -58,7 +58,7 @@ export default function App() {
   return (
     <AuthCtx.Provider value={{ authed, login, logout }}>
       <SalonCtx.Provider value={{ salon, selectSalon, clearSalon }}>
-        <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+        <BrowserRouter useTransitions={false} basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/salons" element={<Protected><Salons /></Protected>} />

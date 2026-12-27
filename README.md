@@ -48,7 +48,8 @@ Mêmes fonctionnalités que le logiciel de bureau, même interface :
 - **Alertes de stock bas** : seuil réglable par article et par salon (5 par
   défaut, Stocks → Modifier), filtre « Stock bas », alerte après une vente qui
   fait passer un article sous son seuil
-- Fond de caisse journalier
+- Fond de caisse journalier ; les jours avec des espèces encaissées mais sans fond
+  saisi sont signalés
 - **Comptage de caisse** en fin de journée (Caisse → Compter la caisse) :
   billets et pièces, total compté, écart avec le solde théorique
   (excédent / manquant), repris dans le Z de caisse
@@ -99,6 +100,16 @@ Dans **Admin → 💾 Données** :
   restaurables en un clic — l'équivalent du dossier `backups/` du desktop.
   Les sauvegardes ne contiennent pas les photos : en restaurer une garde les
   photos actuelles. L'export `.db`, lui, contient tout.
+
+- **Stockage plein** : une vente qui ne peut pas être enregistrée est refusée
+  avec un message, le panier est gardé et rien n'est compté ; la valider de
+  nouveau ne la double pas. L'app s'ouvre quand même, pour pouvoir exporter.
+- **Une seule fenêtre à la fois** : l'app installée et un onglet du navigateur
+  partagent la même base. La deuxième ouverture propose « Utiliser ici », et la
+  première se met en pause.
+- **Base illisible à l'ouverture** : l'app propose la sauvegarde automatique
+  saine la plus récente.
+- **Import** : le fichier est vérifié en entier avant de remplacer les données.
 
 Les taux de TVA des articles sont propres au mobile (le logiciel Windows ne
 les connaît pas) : une base importée du PC met tous les articles à 20 %, à
@@ -173,7 +184,7 @@ internet.
 3. les **tests navigateur** (`test/e2e/`) : l'app construite est ouverte dans
    Chromium sur un écran de téléphone et chaque parcours est rejoué (vente,
    ajout en un geste, son et vibration, tableau de bord, tickets et remises, TVA et remise par le prix, mises à
-   jour, rappel d'export, Récap paginé, Z et
+   jour, rappel d'export, fiabilité des données, Récap paginé, Z et
    comptage, photos, catégories et stock bas, duplication et import du
    catalogue).
 
@@ -183,15 +194,14 @@ de la fusionner et de déployer.
 
 ## Développement
 
-Prérequis : Node.js 18+
+Prérequis : Node.js 22.12+
 
 ```
 npm install
 npm run dev       # http://127.0.0.1:3000
-npm test          # tests métier (logique de l'app, sous Node)
+npm test          # tests métier et classeur Excel (sous Node)
 npm run test:e2e  # build + tests navigateur (Playwright / Chromium)
 npm run test:e2e -- tickets   # un seul scénario (nom de fichier de test/e2e/scenarios)
-node test/excel-check.mjs                       # vérifie le classeur Excel généré
 node test/import-desktop-db.mjs <viticole.db>   # ouvre une base du logiciel Windows
 npm run icons     # régénère les icônes PWA (public/)
 npm run build     # build de production dans build/
@@ -202,7 +212,8 @@ npm run build     # build de production dans build/
 ```
 src/
   api.js              Même interface que le desktop, mais 100 % locale
-  excel.js            Export Excel 3 onglets (exceljs)
+  verrou.js           Une seule fenêtre de l'app ouverte à la fois
+  excel.js            Export Excel 4 onglets (exceljs)
   db/
     operations.js     Logique métier (portage de app.py) — testable sous Node
     database.js       sql.js + persistance IndexedDB + sauvegardes

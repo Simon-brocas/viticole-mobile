@@ -7,7 +7,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "icons": "node scripts/gen-icons.mjs",
-    "test": "node test/smoke.mjs",
+    "test": "node test/smoke.mjs && node test/excel-check.mjs",
     "test:e2e": "npm run build && node test/e2e/lancer.mjs",
     "deploy": "npm test && npm run build && node scripts/deploy.mjs"
   },

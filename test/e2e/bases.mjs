@@ -166,3 +166,12 @@ export function baseGrandSalon(n = 130) {
   }
   return d.export()
 }
+
+/** Salon « Foire », deux articles ; incompatible : tables présentes mais colonnes manquantes. */
+export function baseFiabilite({ incompatible = false } = {}) {
+  const d = nouvelleBase()
+  const s = ops.createSalon(d, { nom: 'Foire' }).id
+  articles(d, s, [['Rouge', 10, '', 20], ['Blanc', 8, '', 20]])
+  if (incompatible) d.exec('DROP TABLE ventes; CREATE TABLE ventes (id INTEGER PRIMARY KEY, note TEXT)')
+  return d.export()
+}

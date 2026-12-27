@@ -8,7 +8,7 @@ import { tauxTexte } from '../utils/z'
 import { TAUX_TVA, TVA_DEFAUT } from '../db/operations'
 import { rechercherMiseAJour, derniereVerification } from '../maj'
 import { libelleVersion } from '../utils/version'
-import { texteDernierExport } from '../utils/sauvegarde'
+import { texteDernierExport, libelleSauvegarde } from '../utils/sauvegarde'
 import { preferencesRetour, enregistrerPreferencesRetour, vibrationDisponible, testerRetour } from '../retour'
 import {
   IconTag, IconClipboard, IconLock, IconBox, IconCamera, IconImage,
@@ -551,13 +551,6 @@ function fmtSize(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(1)} Mo`
 }
 
-function fmtBackupKey(key) {
-  // 'zeste-2026-07-25-14-30-00' → date lisible (préfixe historique accepté)
-  const m = key.match(/^[a-z]+-(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})$/)
-  if (!m) return key
-  return `${m[3]}/${m[2]}/${m[1]} à ${m[4]}:${m[5]}`
-}
-
 const lireDernierExport = () => { try { return localStorage.getItem('dernierExport') } catch { return null } }
 
 // Fixée au build (vite.config.js) ; absente hors build Vite
@@ -760,7 +753,7 @@ function DonneesAdmin() {
             {backups.map(b => (
               <div key={b.key} className="flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2">
                 <div>
-                  <div className="text-sm text-gray-700">{fmtBackupKey(b.key)}</div>
+                  <div className="text-sm text-gray-700">{libelleSauvegarde(b.key)}</div>
                   <div className="text-xs text-gray-400">{fmtSize(b.size)}</div>
                 </div>
                 <button onClick={() => setConfirmRestore(b.key)} disabled={busy}
@@ -812,7 +805,7 @@ function DonneesAdmin() {
       {confirmRestore && (
         <ConfirmModal
           title="Restaurer cette sauvegarde ?"
-          message={`Les données reviendront à l'état du ${fmtBackupKey(confirmRestore)}. Une sauvegarde de l'état actuel sera conservée.`}
+          message={`Les données reviendront à l'état du ${libelleSauvegarde(confirmRestore)}. Une sauvegarde de l'état actuel sera conservée.`}
           confirmLabel="Restaurer"
           onConfirm={doRestore}
           onCancel={() => setConfirmRestore(null)}

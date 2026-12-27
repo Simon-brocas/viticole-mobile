@@ -5,7 +5,7 @@
  */
 import * as ops from './db/operations'
 import {
-  getDb, persist, exportBytes, importBytes,
+  getDb, ecrire, exportBytes, importBytes,
   listBackups, restoreBackup, storageInfo,
   photoBytes, savePhoto, dropPhoto,
 } from './db/database'
@@ -29,11 +29,16 @@ function read(fn) {
   return Promise.resolve().then(() => fn(getDb()))
 }
 
-/** Exécute une opération d'écriture puis persiste la base. */
-async function write(fn) {
-  const result = await Promise.resolve(fn(getDb()))
-  await persist()
-  return result
+/** Exécute une opération d'écriture puis persiste la base (tout ou rien). */
+const write = ecrire
+
+/** Base remplacée : paniers et filtres en cours visaient les articles de l'ancienne. */
+function oublierSaisies() {
+  try {
+    for (const cle of Object.keys(localStorage)) {
+      if (/^(panier|filtre):/.test(cle)) localStorage.removeItem(cle)
+    }
+  } catch { /* stockage indisponible : rien à oublier */ }
 }
 
 // ── Photos : cache d'URLs blob (les <img> ont besoin d'une URL synchrone) ────
@@ -113,6 +118,7 @@ export const api = {
   getZ: (sid, date) => read(db => ops.getZ(db, sid, date)),
   getTableauDeBord: (sid, date = null) => read(db => ops.getTableauDeBord(db, sid, date)),
 
+  getJoursSansFond: sid => read(db => ops.getJoursSansFond(db, sid)),
   getCaisse: sid => read(db => ops.getCaisse(db, sid)),
   setCaisse: (sid, d) => write(db => ops.setCaisse(db, sid, d)),
   setComptage: (sid, d) => write(db => ops.setComptage(db, sid, d)),
@@ -198,6 +204,7 @@ export const api = {
     await importBytes(bytes)
     // Les données viennent d'un fichier : une copie existe déjà hors du téléphone
     ecrireLocal(CLE_EXPORT, horodatageUtc())
+    oublierSaisies()
     photoUrlCache.forEach(({ url }) => URL.revokeObjectURL(url))
     photoUrlCache.clear()
   },
@@ -205,6 +212,7 @@ export const api = {
   listBackups,
   restoreBackup: async key => {
     await restoreBackup(key)
+    oublierSaisies()
     photoUrlCache.forEach(({ url }) => URL.revokeObjectURL(url))
     photoUrlCache.clear()
   },

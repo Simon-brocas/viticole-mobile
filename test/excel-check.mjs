@@ -19,7 +19,7 @@ ops.ajouterVente(db, salon.id, {
 })
 // Même jour que la vente ci-dessus (les espèces sont comptées par journée) :
 // une date figée ferait échouer le test dès le lendemain de son écriture.
-const TODAY = new Date().toISOString().slice(0, 10)
+const TODAY = ops.localDate()
 ops.setCaisse(db, salon.id, { date: TODAY, montant_initial: 150 })
 
 const buffer = await buildWorkbook(ops.getExportData(db, salon.id))
@@ -36,7 +36,7 @@ const ws3 = wb.getWorksheet('Fond de caisse')
 
 const fail = msg => { console.error('✗ ' + msg); process.exit(1) }
 
-if (names.length !== 3) fail('3 onglets attendus')
+if (names.join() !== 'Récap ventes,Stocks,Fond de caisse,Tickets') fail('4 onglets attendus')
 if (ws1.getCell('A1').value !== 'Date') fail('en-tête ventes')
 if (ws1.getCell('C2').value !== 'Chinon Rouge') fail('produit en ligne 2')
 if (ws1.getCell('I2').value !== 17) fail('total vente 17')
@@ -48,4 +48,4 @@ if (ws2.getCell('A2').value !== 'Chinon Rouge' || ws2.getCell('H2').value !== 22
 // 150 € de fond + 17 € encaissés en espèces le même jour
 if (ws3.getCell('A2').value !== TODAY || ws3.getCell('D2').value !== 167) fail('caisse : solde 167')
 
-console.log('✓ Classeur Excel conforme (3 onglets, en-têtes, totaux, stocks, caisse)')
+console.log('✓ Classeur Excel conforme (4 onglets, en-têtes, totaux, stocks, caisse)')

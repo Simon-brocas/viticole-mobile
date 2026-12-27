@@ -49,14 +49,28 @@ function openIdb() {
   })
 }
 
-function idbOp(store, mode, fn) {
+/**
+ * Joue fn dans une transaction. Un stockage plein (quota) abandonne la
+ * transaction sans passer par onerror : sans onabort, l'appel ne finirait jamais.
+ */
+function idbTx(stores, mode, fn, options) {
   return openIdb().then(d => new Promise((resolve, reject) => {
-    const tx = d.transaction(store, mode)
-    const result = fn(tx.objectStore(store))
-    tx.oncomplete = () => { d.close(); resolve(result.result ?? result) }
-    tx.onerror = () => { d.close(); reject(tx.error) }
+    const echec = e => { d.close(); reject(e || new Error('Écriture interrompue.')) }
+    try {
+      const tx = d.transaction(stores, mode, options)
+      const lire = fn(tx)
+      tx.oncomplete = () => { d.close(); resolve(lire?.()) }
+      tx.onabort = () => echec(tx.error)
+    } catch (e) {
+      echec(e)
+    }
   }))
 }
+
+const idbOp = (store, mode, fn) => idbTx(store, mode, tx => {
+  const req = fn(tx.objectStore(store))
+  return () => req.result
+})
 
 const idbGet = (store, key) => idbOp(store, 'readonly', s => s.get(key))
 const idbPut = (store, key, value) => idbOp(store, 'readwrite', s => s.put(value, key))
@@ -64,21 +78,25 @@ const idbDelete = (store, key) => idbOp(store, 'readwrite', s => s.delete(key))
 const idbKeys = store => idbOp(store, 'readonly', s => s.getAllKeys())
 
 /** Écrit plusieurs entrées dans une seule transaction (tout ou rien). */
-const idbPutMany = (store, entries) => idbOp(store, 'readwrite', s => {
-  for (const [key, value] of entries) s.put(value, key)
-  return {}
+const idbPutMany = (store, entries) => idbTx(store, 'readwrite', tx => {
+  for (const [key, value] of entries) tx.objectStore(store).put(value, key)
 })
 
 /** Lit tout un store : [[clé, valeur], …]. */
-function idbEntries(store) {
-  return openIdb().then(d => new Promise((resolve, reject) => {
-    const tx = d.transaction(store, 'readonly')
-    const keys = tx.objectStore(store).getAllKeys()
-    const values = tx.objectStore(store).getAll()
-    tx.oncomplete = () => { d.close(); resolve(keys.result.map((k, i) => [k, values.result[i]])) }
-    tx.onerror = () => { d.close(); reject(tx.error) }
-  }))
-}
+const idbEntries = store => idbTx(store, 'readonly', tx => {
+  const keys = tx.objectStore(store).getAllKeys()
+  const values = tx.objectStore(store).getAll()
+  return () => keys.result.map((k, i) => [k, values.result[i]])
+})
+
+/**
+ * Écrit la base, et les photos qui vont avec, dans une même transaction.
+ * 'strict' : sur le disque avant de confirmer (batterie vide, téléphone éteint).
+ */
+const idbPutBase = (bytes, photosBase = []) => idbTx([STORE_MAIN, STORE_PHOTOS], 'readwrite', tx => {
+  tx.objectStore(STORE_MAIN).put(bytes, 'main')
+  for (const p of photosBase) tx.objectStore(STORE_PHOTOS).put(p.bytes, photoKey(p.table, p.id))
+}, { durability: 'strict' })
 
 // ── Cycle de vie de la base ───────────────────────────────────────────────────
 
@@ -87,9 +105,59 @@ export function getDb() {
   return db
 }
 
-/** Écrit la base dans IndexedDB. Appelé après chaque écriture métier. */
-export async function persist() {
-  await idbPut(STORE_MAIN, 'main', getDb().export())
+// Dernier état réellement enregistré : on y revient si une écriture échoue
+let enregistre = null
+// Écritures l'une après l'autre : une écriture annulée n'emporte pas la suivante
+let file = Promise.resolve()
+// L'app a été ouverte ailleurs (voir verrou.js) : cette page ne doit plus rien écrire
+let enPause = false
+
+export function mettreEnPause() {
+  enPause = true
+}
+
+function enFile(fn) {
+  const suite = file.then(() => {
+    if (enPause) throw new Error('Zeste est ouvert ailleurs sur ce téléphone.')
+    return fn()
+  })
+  file = suite.catch(() => { /* l'erreur est rendue à l'appelant */ })
+  return suite
+}
+
+async function persist() {
+  const bytes = getDb().export()
+  try {
+    await idbPutBase(bytes)
+  } catch {
+    // iPhone : la connexion à IndexedDB peut être coupée après une mise en veille
+    await new Promise(r => setTimeout(r, 200))
+    await idbPutBase(bytes)
+  }
+  enregistre = bytes
+}
+
+/**
+ * Exécute une écriture métier puis l'enregistre. Si l'enregistrement échoue,
+ * la base en mémoire revient à l'état enregistré : une vente refusée n'est
+ * pas comptée, et la valider de nouveau ne la double pas.
+ */
+export function ecrire(fn) {
+  return enFile(async () => {
+    const result = await fn(getDb())
+    try {
+      await persist()
+    } catch (e) {
+      console.error(e)
+      if (enregistre) {
+        const saine = new SQL.Database(enregistre)
+        db.close()
+        db = saine
+      }
+      throw new Error('Enregistrement impossible : rien n’a été modifié. L’espace du téléphone est peut-être plein ; libérez de la place puis réessayez.')
+    }
+    return result
+  })
 }
 
 // ── Photos hors base ──────────────────────────────────────────────────────────
@@ -146,21 +214,72 @@ async function saveStartupBackup(bytes) {
 }
 
 export async function initDatabase() {
-  SQL = await initSqlJs({ locateFile: () => wasmUrl })
+  SQL ??= await initSqlJs({ locateFile: () => wasmUrl })
   const saved = await idbGet(STORE_MAIN, 'main')
-  if (saved && saved.length > 0) {
-    await saveStartupBackup(saved)
-    db = new SQL.Database(saved)
-  } else {
-    db = new SQL.Database()
+  const existante = saved?.length > 0
+  try {
+    db = existante ? new SQL.Database(saved) : new SQL.Database()
+    initSchema(db)
+  } catch (e) {
+    db = null
+    if (existante) e.baseIllisible = true
+    throw e
   }
-  initSchema(db)
+  if (existante) {
+    enregistre = saved
+    // Après l'ouverture : une base abîmée ne chasse pas les bonnes sauvegardes.
+    // Un échec (téléphone plein) n'empêche pas d'ouvrir l'app et d'exporter.
+    try { await saveStartupBackup(saved) } catch (e) { console.warn('Sauvegarde impossible :', e) }
+  }
   for (const [key, bytes] of await idbEntries(STORE_PHOTOS)) photos.set(key, bytes)
   await sortirPhotos(db)
   await ensureAdmin(db, hashPassword)
-  await persist()
+  try {
+    await persist()
+  } catch (e) {
+    if (!existante) throw e
+    console.warn('Base ouverte mais pas réenregistrée :', e)
+  }
   // Demande au navigateur de ne jamais purger le stockage (best effort)
   try { await navigator.storage?.persist?.() } catch { /* non bloquant */ }
+}
+
+/** Ouvre des octets et vérifie qu'ils contiennent une base Zeste saine, migrée. */
+function ouvrirBase(bytes) {
+  const candidate = new SQL.Database(bytes)
+  try {
+    const tables = candidate.exec("SELECT name FROM sqlite_master WHERE type='table'")[0]?.values.flat() ?? []
+    for (const required of ['salons', 'produits', 'ventes']) {
+      if (!tables.includes(required)) throw new Error(`table ${required} absente`)
+    }
+    const etat = candidate.exec('PRAGMA quick_check')[0]?.values[0]?.[0]
+    if (etat !== 'ok') throw new Error(`base abîmée : ${etat}`)
+    initSchema(candidate) // migrations si la base vient d'une version plus ancienne
+    return candidate
+  } catch (e) {
+    candidate.close()
+    throw e
+  }
+}
+
+// ── Base illisible à l'ouverture ──────────────────────────────────────────────
+
+/** Sauvegarde saine la plus récente (clé), ou null. */
+export async function sauvegardeSaine() {
+  const keys = (await idbKeys(STORE_BACKUPS)).sort((a, b) => b.slice(-19).localeCompare(a.slice(-19)))
+  for (const key of keys) {
+    try {
+      ouvrirBase(await idbGet(STORE_BACKUPS, key)).close()
+      return key
+    } catch { /* abîmée aussi : essayer la précédente */ }
+  }
+  return null
+}
+
+/** Remet une sauvegarde à la place de la base illisible (gardée à part, au cas où). */
+export async function remplacerBaseIllisible(key) {
+  const [abimee, saine] = [await idbGet(STORE_MAIN, 'main'), await idbGet(STORE_BACKUPS, key)]
+  await idbPutMany(STORE_MAIN, [['illisible', abimee], ['main', saine]])
 }
 
 // ── Export / import du fichier .db (échange avec le desktop) ─────────────────
@@ -176,29 +295,40 @@ export function exportBytes() {
   }
 }
 
-/** Remplace la base courante par le contenu d'un fichier .db (avec validation). */
-export async function importBytes(bytes) {
-  let candidate
-  try {
-    candidate = new SQL.Database(bytes)
-    const tables = candidate.exec(
-      "SELECT name FROM sqlite_master WHERE type='table'"
-    )[0]?.values.flat() ?? []
-    for (const required of ['salons', 'produits', 'ventes']) {
-      if (!tables.includes(required)) throw new Error(`table ${required} absente`)
+/**
+ * Remplace la base courante par le contenu d'un fichier .db. Le fichier est
+ * vérifié, migré et enregistré en entier avant de remplacer quoi que ce soit :
+ * en cas d'échec, les données actuelles restent intactes.
+ */
+export function importBytes(bytes) {
+  return enFile(async () => {
+    let candidate
+    try {
+      candidate = ouvrirBase(bytes)
+    } catch (e) {
+      console.warn(e)
+      throw new Error('Fichier non reconnu : ce n’est pas une base Zeste valide.')
     }
-  } catch (e) {
-    candidate?.close()
-    throw new Error('Fichier non reconnu : ce n’est pas une base Zeste valide.')
-  }
-  // Sauvegarde de l'ancienne base avant remplacement
-  await saveStartupBackup(db.export())
-  db.close()
-  db = candidate
-  initSchema(db) // migrations si la base vient d'une version plus ancienne
-  await sortirPhotos(db)
-  await ensureAdmin(db, hashPassword)
-  await persist()
+    try {
+      const nouvelles = photosInternes(candidate)
+      externaliserPhotos(candidate, nouvelles)
+      const cles = new Set(nouvelles.map(p => photoKey(p.table, p.id)))
+      retirerMarqueursOrphelins(candidate, (table, id) => cles.has(photoKey(table, id)) || photos.has(photoKey(table, id)))
+      await ensureAdmin(candidate, hashPassword)
+      const contenu = candidate.export()
+      // Sauvegarde de l'ancienne base avant remplacement
+      await saveStartupBackup(db.export())
+      await idbPutBase(contenu, nouvelles)
+      for (const p of nouvelles) photos.set(photoKey(p.table, p.id), p.bytes)
+      enregistre = contenu
+    } catch (e) {
+      candidate.close()
+      console.error(e)
+      throw new Error('Import impossible : les données actuelles sont conservées. L’espace du téléphone est peut-être plein.')
+    }
+    db.close()
+    db = candidate
+  })
 }
 
 // ── Sauvegardes automatiques ──────────────────────────────────────────────────

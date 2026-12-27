@@ -2,13 +2,15 @@ import { useState, useEffect, useContext } from 'react'
 import { SalonCtx } from '../App'
 import { api } from '../api'
 import { localDate } from '../db/operations'
+import { dateCourte, dateLongue } from '../utils/z'
 import ComptageCaisse, { TON_ECART } from '../components/ComptageCaisse'
 import { lireEcart, ecartSigne } from '../utils/comptage'
-import { IconCoins, IconPlus, IconCash } from '../components/Icons'
+import { IconCoins, IconPlus, IconCash, IconAlert } from '../components/Icons'
 
 export default function Caisse() {
   const { salon } = useContext(SalonCtx)
   const [rows, setRows] = useState([])
+  const [sansFond, setSansFond] = useState([]) // jours avec espèces, sans fond saisi
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [form, setForm] = useState({ date: localDate(), montant_initial: '' })
@@ -21,7 +23,11 @@ export default function Caisse() {
   const load = async () => {
     setLoading(true)
     setError('')
-    try { setRows(await api.getCaisse(salon.id)) }
+    try {
+      const [caisse, jours] = await Promise.all([api.getCaisse(salon.id), api.getJoursSansFond(salon.id)])
+      setRows(caisse)
+      setSansFond(jours)
+    }
     catch { setError('Erreur de chargement de la caisse.') }
     finally { setLoading(false) }
   }
@@ -41,7 +47,16 @@ export default function Caisse() {
     }
   }
 
-  const totalEspeces = rows.reduce((s, r) => s + r.especes_encaissees, 0)
+  // Un jour déjà saisi reprend son montant : enregistrer le corrige
+  const existant = rows.find(r => r.date === form.date)
+  const ouvrirForm = date => {
+    const deja = rows.find(r => r.date === date)
+    setForm({ date, montant_initial: deja ? String(deja.montant_initial) : '' })
+    setShowForm(true)
+  }
+
+  const totalEspeces = [...rows.map(r => r.especes_encaissees), ...sansFond.map(j => j.especes)]
+    .reduce((s, x) => s + x, 0)
 
   if (loading) return <div className="text-center py-12 text-gray-400">Chargement…</div>
 
@@ -49,7 +64,7 @@ export default function Caisse() {
     <div className="p-3 space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="font-bold text-gray-800">Fond de caisse</h2>
-        <button onClick={() => setShowForm(true)}
+        <button onClick={() => ouvrirForm(localDate())}
           className="btn-primary py-2 px-3 text-sm inline-flex items-center gap-1.5">
           <IconPlus size={16} />
           Ajouter un jour
@@ -61,25 +76,41 @@ export default function Caisse() {
       )}
 
       {/* Récap global espèces */}
-      {rows.length > 0 && (
+      {(rows.length > 0 || sansFond.length > 0) && (
         <div className="card bg-green-50 border-green-200">
           <div className="text-xs text-green-700 font-medium mb-1">Total espèces encaissées</div>
           <div className="text-3xl font-bold text-green-700">{totalEspeces.toFixed(2)} €</div>
         </div>
       )}
 
+      {/* Espèces encaissées un jour sans fond : la caisse de ce jour ne peut pas être comptée */}
+      {sansFond.length > 0 && !showForm && (
+        <div role="status" className="rounded-xl border border-orange-200 bg-orange-50 px-3 py-2.5 text-sm text-orange-800 space-y-2">
+          <p className="flex items-start gap-2">
+            <IconAlert size={18} className="shrink-0 mt-0.5 text-orange-500" />
+            Espèces encaissées sans fond de caisse : saisissez-le pour pouvoir compter la caisse.
+          </p>
+          {sansFond.map(j => (
+            <button key={j.date} onClick={() => ouvrirForm(j.date)}
+              className="btn-secondary w-full py-2 text-sm">
+              Saisir le fond du {dateCourte(j.date)} ({j.especes.toFixed(2)} €)
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Formulaire ajout jour */}
       {showForm && (
         <form onSubmit={submit} className="card space-y-3">
-          <h3 className="font-semibold">Nouveau jour</h3>
+          <h3 className="font-semibold">{existant ? 'Modifier le fond' : 'Nouveau jour'}</h3>
           <div>
-            <label className="text-xs font-medium text-gray-600">Date</label>
-            <input type="date" className="input mt-1" value={form.date}
-              onChange={e => setForm(f => ({ ...f, date: e.target.value }))} required />
+            <label htmlFor="fond-date" className="text-xs font-medium text-gray-600">Date</label>
+            <input id="fond-date" type="date" className="input mt-1" value={form.date}
+              onChange={e => ouvrirForm(e.target.value)} required />
           </div>
           <div>
-            <label className="text-xs font-medium text-gray-600">Fond de caisse initial (€)</label>
-            <input type="number" inputMode="decimal" step="0.01" min="0" className="input mt-1"
+            <label htmlFor="fond-montant" className="text-xs font-medium text-gray-600">Fond de caisse initial (€)</label>
+            <input id="fond-montant" type="number" inputMode="decimal" step="0.01" min="0" className="input mt-1"
               placeholder="Ex : 150.00"
               value={form.montant_initial}
               onChange={e => setForm(f => ({ ...f, montant_initial: e.target.value }))} />
@@ -107,7 +138,7 @@ export default function Caisse() {
             <div key={r.id} className="card">
               <div className="flex items-center justify-between mb-2">
                 <span className="font-semibold text-gray-800">
-                  {new Date(r.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                  {dateLongue(r.date)}
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">

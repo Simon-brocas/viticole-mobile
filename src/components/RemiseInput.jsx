@@ -77,7 +77,7 @@ export default function RemiseInput({ id, value, onChange, base, quoi }) {
               className="input py-1.5 text-right pr-8" placeholder={type === 'prix' ? base.toFixed(2) : '0'}
               value={value.valeur}
               onChange={e => onChange({ type, valeur: e.target.value.replace(/[^\d.,]/g, '') })} />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">
               {type === 'pct' ? '%' : '€'}
             </span>
           </div>

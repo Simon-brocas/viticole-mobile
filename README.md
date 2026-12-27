@@ -16,6 +16,9 @@ Mêmes fonctionnalités que le logiciel de bureau, même interface :
   bouton « ⋯ » pour la fenêtre complète (dégustation, carton, quantité,
   remise). La quantité se modifie dans le panier (+ / −, dans la limite du
   stock), sauf sur une ligne remisée en € ou au prix fixé
+- **Barre du panier** : quand le panier est plus bas que l'écran, le nombre
+  d'articles et le total restent affichés au-dessus des onglets ; un appui mène
+  au paiement
 - **Remises** en %, en €, ou par le **prix final** (on saisit ce que le client
   paie, la remise est calculée) sur un article et/ou sur tout le ticket.
   Après une remise en % ou en €, le prix obtenu s'affiche avec des prix ronds

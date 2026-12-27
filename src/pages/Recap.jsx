@@ -115,7 +115,7 @@ export default function Recap() {
     return `${type}×${v.quantite}${unit}`
   }
 
-  if (loading) return <div className="text-center py-12 text-gray-400">Chargement…</div>
+  if (loading) return <div className="text-center py-12 text-gray-500">Chargement…</div>
 
   return (
     <div className="p-3 space-y-3">
@@ -175,19 +175,19 @@ export default function Recap() {
       <RappelExport salonId={salon.id} mode="fin" />
 
       {/* Export + filtre */}
-      <div className="flex gap-2">
-        <select className="input flex-1" aria-label="Filtrer par date"
+      <div className="grid grid-cols-2 gap-2">
+        <select className="input col-span-2" aria-label="Filtrer par date"
           value={filterDate} onChange={e => setFilterDate(e.target.value)}>
           <option value="">Toutes les dates</option>
           {dates.map(d => <option key={d} value={d}>{dateCourte(d)}</option>)}
         </select>
         <button onClick={() => setZDate(filterDate || dates[0] || localDate())}
-          className="btn-secondary py-2 px-3 text-sm whitespace-nowrap inline-flex items-center gap-1.5">
+          className="btn-secondary py-2 px-3 text-sm whitespace-nowrap inline-flex items-center justify-center gap-1.5">
           <IconReceipt size={16} />
           Z du jour
         </button>
         <button onClick={doExport} disabled={exporting}
-          className="btn-primary py-2 px-3 text-sm whitespace-nowrap inline-flex items-center gap-1.5">
+          className="btn-primary py-2 px-3 text-sm whitespace-nowrap inline-flex items-center justify-center gap-1.5">
           <IconDownload size={16} />
           {exporting ? '…' : 'Excel'}
         </button>
@@ -195,7 +195,7 @@ export default function Recap() {
 
       {/* Liste */}
       {entrees.length === 0 ? (
-        <div className="text-center py-10 text-gray-400">Aucune vente</div>
+        <div className="text-center py-10 text-gray-500">Aucune vente</div>
       ) : (
         <div className="space-y-2">
           {entrees.map(({ ticket: t, vente: v }) => t ? (
@@ -241,7 +241,7 @@ export default function Recap() {
                 )}
                 <button onClick={() => setConfirm(v.id)}
                   aria-label={`Supprimer la vente de ${v.produit_nom}`}
-                  className="text-gray-300 hover:text-red-500 p-2 rounded-lg hover:bg-red-50 transition-colors">
+                  className="text-gray-400 hover:text-red-500 p-2 rounded-lg hover:bg-red-50 transition-colors">
                   <IconTrash size={16} />
                 </button>
               </div>
@@ -252,7 +252,7 @@ export default function Recap() {
             <button onClick={afficherPlus} disabled={loadingMore}
               className="btn-secondary w-full py-2.5 text-sm">
               {loadingMore ? 'Chargement…' : `Afficher les ${Math.min(PAGE, reste)} suivantes`}
-              <span className="block text-[11px] font-normal text-gray-400">{entrees.length} sur {total}</span>
+              <span className="block text-[11px] font-normal text-gray-500">{entrees.length} sur {total}</span>
             </button>
           )}
         </div>

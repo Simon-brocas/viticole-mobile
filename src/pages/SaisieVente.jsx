@@ -16,7 +16,7 @@ import RappelExport from '../components/RappelExport'
 import { preparerSon, signalerVente, signalerRefus } from '../retour'
 import {
   IconSearch, IconCart, IconBox, IconTag, IconCheck, IconX, IconPlus, IconMinus,
-  IconCash, IconCard, IconCheque, IconSplit, IconReceipt, IconAlert, IconMore,
+  IconCash, IconCard, IconCheque, IconSplit, IconReceipt, IconAlert, IconMore, IconChevronDown,
 } from '../components/Icons'
 
 const TYPES = [
@@ -54,6 +54,8 @@ export default function SaisieVente() {
   // Panier et paiement en cours repris du brouillon (changement d'onglet, rechargement)
   const [brouillon] = useState(() => lireBrouillon(salon.id))
   const [panier, setPanier] = useState(brouillon.panier)
+  const panierRef = useRef(null)
+  const [panierVisible, setPanierVisible] = useState(true)
   const [modal, setModal] = useState(null)
   const [modePaiement, setModePaiement] = useState(brouillon.modePaiement)
   const [espClient, setEspClient] = useState(brouillon.espClient)
@@ -196,6 +198,16 @@ export default function SaisieVente() {
   const plusBloque = item =>
     itemUnites({ ...item, quantite: item.quantite + pas(item) }) - itemUnites(item) > disponible(item.produit) + 1e-9
 
+  // Barre « voir le panier » : affichée tant que le panier est sous l'écran
+  const panierVide = panier.length === 0
+  useEffect(() => {
+    if (loading || panierVide || !panierRef.current) return
+    const obs = new IntersectionObserver(([e]) => setPanierVisible(e.isIntersecting),
+      { rootMargin: '0px 0px -130px 0px' }) // barre d'onglets + barre du panier
+    obs.observe(panierRef.current)
+    return () => { obs.disconnect(); setPanierVisible(true) }
+  }, [loading, panierVide])
+
   const viderPanier = () => {
     setPanier(BROUILLON_VIDE.panier)
     setEspClient(BROUILLON_VIDE.espClient)
@@ -220,6 +232,8 @@ export default function SaisieVente() {
   }
   const totalPanier = calc ? calc.total : round2(panier.reduce((s, i) => s + itemTotal(i), 0))
   const sousTotal = calc ? calc.sous_total : totalPanier
+  const unites = panier.reduce((s, i) => s + itemUnites(i), 0)
+  const nbArticles = `${String(unites).replace('.', ',')} article${unites >= 2 ? 's' : ''}`
 
   const totalMixte = round2((parseFloat(mixte.especes) || 0) + (parseFloat(mixte.cb) || 0) + (parseFloat(mixte.cheque) || 0))
   // > 0 : reste à répartir, < 0 : trop-perçu
@@ -303,33 +317,16 @@ export default function SaisieVente() {
     }
   }
 
-  if (loading) return <div className="text-center py-12 text-gray-400">Chargement…</div>
+  if (loading) return <div className="text-center py-12 text-gray-500">Chargement…</div>
 
   return (
     <div className="p-3 space-y-3">
-      <div aria-live="polite">
-        {flash && (
-          <div className="fixed top-16 left-0 right-0 mx-4 bg-gray-800 text-white py-3 rounded-xl z-50
-                          font-medium shadow-lg flex items-center justify-center gap-2">
-            <IconCheck size={18} className="text-green-400" />
-            {flash}
-          </div>
-        )}
-      </div>
-      <div aria-live="assertive">
-        {flashError && (
-          <div className="fixed top-16 left-0 right-0 mx-4 bg-red-600 text-white text-center py-3 rounded-xl z-50 font-medium shadow-lg">
-            {flashError}
-          </div>
-        )}
-      </div>
-
       <RappelExport salonId={salon.id} mode="ouverture" />
 
       {/* Recherche article */}
       <div className="relative">
         <IconSearch size={18}
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+          className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
         <input
           className="input pl-10"
           type="search"
@@ -380,17 +377,17 @@ export default function SaisieVente() {
 
       <p className="sr-only" aria-live="polite">{annonce}</p>
       {filtered.length > 0 && (
-        <p className="text-[11px] text-gray-400 -mt-1">Un appui ajoute 1 · appui long ou ⋯ : quantité, remise, dégustation</p>
+        <p className="text-[11px] text-gray-500 -mt-1">Un appui ajoute 1 · appui long ou ⋯ : quantité, remise, dégustation</p>
       )}
 
       {/* Grille produits */}
       {filtered.length === 0 ? (
-        <div className="text-center py-10 text-gray-400">
-          <IconBox size={40} className="mx-auto mb-2 text-gray-300" />
+        <div className="text-center py-10 text-gray-500">
+          <IconBox size={40} className="mx-auto mb-2 text-gray-400" />
           {produits.length === 0 ? (
             <>
               <p className="font-medium">Aucun article sélectionné</p>
-              <p className="text-xs mt-1 text-gray-400">Admin → Salon pour configurer</p>
+              <p className="text-xs mt-1 text-gray-500">Admin → Salon pour configurer</p>
             </>
           ) : (
             <p className="font-medium">Aucun article ne correspond</p>
@@ -412,7 +409,7 @@ export default function SaisieVente() {
                 onPointerUp={finAppui} onPointerLeave={finAppui} onPointerCancel={finAppui}
                 onContextMenu={e => menuCarte(e, p)}
                 aria-label={stockOut ? `${p.nom} — épuisé` : undefined}
-                className="w-full h-full bg-white rounded-2xl border border-gray-100 shadow-card p-3 text-left
+                className="w-full h-full flex flex-col bg-white rounded-2xl border border-gray-100 shadow-card p-3 text-left
                            select-none [-webkit-touch-callout:none]
                            active:scale-[0.97] active:shadow-none transition-all duration-150
                            hover:border-forest-200 hover:shadow-card-hover
@@ -422,12 +419,12 @@ export default function SaisieVente() {
                     className="w-full h-24 object-cover rounded-xl mb-2" loading="lazy" />
                 )}
                 <div className="font-semibold text-sm text-gray-900 leading-snug mb-2 pr-6">{p.nom}</div>
-                <div className="flex items-end justify-between">
+                <div className="w-full mt-auto flex items-end justify-between">
                   <div>
                     <div className="text-forest-600 font-bold text-base">{p.prix.toFixed(2)} €</div>
                     {hasCarton(p) && (
                       <div className="text-[11px] text-gray-500 font-medium flex items-center gap-1">
-                        <IconBox size={12} className="text-gray-400" />
+                        <IconBox size={12} className="text-gray-500" />
                         ×{p.carton_taille} : {p.carton_prix.toFixed(2)} €
                       </div>
                     )}
@@ -437,7 +434,7 @@ export default function SaisieVente() {
                     {stockOut ? 'Épuisé' : dispo}
                   </div>
                 </div>
-                <div className="mt-2 h-1 bg-gray-100 rounded-full overflow-hidden">
+                <div className="w-full mt-2 h-1 bg-gray-100 rounded-full overflow-hidden">
                   <div className={`h-full rounded-full transition-all
                     ${stockOut ? 'bg-red-400' : stockWarn ? 'bg-orange-400' : 'bg-forest-400'}`}
                     style={{ width: `${Math.max(0, Math.min(100, ratio * 100))}%` }} />
@@ -453,7 +450,7 @@ export default function SaisieVente() {
               <button onClick={() => openModal(p)} disabled={stockOut}
                 aria-label={`Options : ${p.nom}`} title="Quantité, remise, dégustation…"
                 className="absolute top-1.5 right-1.5 w-8 h-8 rounded-full flex items-center justify-center
-                           text-gray-400 bg-white/90 active:bg-gray-100 disabled:opacity-40">
+                           text-gray-500 bg-white/90 active:bg-gray-100 disabled:opacity-40">
                 <IconMore size={18} />
               </button>
               </div>
@@ -464,14 +461,14 @@ export default function SaisieVente() {
 
       {/* Panier */}
       {panier.length > 0 && (
-        <div className="card space-y-2">
+        <div ref={panierRef} className="card space-y-2 scroll-mt-[calc(env(safe-area-inset-top)+5rem)]">
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-gray-800 flex items-center gap-2">
               <IconCart size={18} className="text-forest-500" />
               Panier
             </h3>
             <button onClick={viderPanier}
-              className="text-xs text-gray-400 hover:text-red-500 underline py-1 px-1">
+              className="text-xs text-gray-500 hover:text-red-500 underline py-1 px-1">
               Vider
             </button>
           </div>
@@ -508,7 +505,7 @@ export default function SaisieVente() {
                 {item.type === 'normal' && (
                   calc && calc.lignes[k].remise_ligne > 0 ? (
                     <div className="text-sm leading-tight">
-                      <div className="text-[11px] text-gray-400 line-through">{itemTotal(item).toFixed(2)} €</div>
+                      <div className="text-[11px] text-gray-500 line-through">{itemTotal(item).toFixed(2)} €</div>
                       <div className="font-semibold">{(calc.lignes[k].brut - calc.lignes[k].remise_ligne).toFixed(2)} €</div>
                     </div>
                   ) : (
@@ -517,7 +514,7 @@ export default function SaisieVente() {
                 )}
                 <button onClick={() => removeFromPanier(item.key)}
                   aria-label={`Retirer ${item.produit.nom} du panier`}
-                  className="text-gray-300 hover:text-red-500 p-2 rounded-lg hover:bg-red-50 transition-colors">
+                  className="text-gray-400 hover:text-red-500 p-2 rounded-lg hover:bg-red-50 transition-colors">
                   <IconX size={16} strokeWidth={2.2} />
                 </button>
               </div>
@@ -597,7 +594,7 @@ export default function SaisieVente() {
                           value={espClient}
                           onChange={e => setEspClient(e.target.value)}
                         />
-                        <span className="absolute right-3 top-3 text-gray-400 text-sm">€</span>
+                        <span className="absolute right-3 top-3 text-gray-500 text-sm">€</span>
                       </div>
                     </div>
                     {/* Montants rapides : exact, puis arrondis / billets supérieurs */}
@@ -632,7 +629,7 @@ export default function SaisieVente() {
                       <div key={key} className="flex items-center gap-2">
                         <label htmlFor={`mixte-${key}`}
                           className="text-sm text-gray-600 w-28 shrink-0 flex items-center gap-1.5">
-                          <Icon size={15} className="text-gray-400" />
+                          <Icon size={15} className="text-gray-500" />
                           {label}
                         </label>
                         <div className="relative flex-1">
@@ -647,7 +644,7 @@ export default function SaisieVente() {
                             value={mixte[key]}
                             onChange={e => setMixte(m => ({ ...m, [key]: e.target.value }))}
                           />
-                          <span className="absolute right-3 top-3 text-gray-400 text-sm">€</span>
+                          <span className="absolute right-3 top-3 text-gray-500 text-sm">€</span>
                         </div>
                       </div>
                     ))}
@@ -677,6 +674,41 @@ export default function SaisieVente() {
         </div>
       )}
 
+      {/* Panier hors de l'écran : total et accès au paiement toujours sous la main */}
+      {panier.length > 0 && !panierVisible && (
+        <div className="fixed inset-x-0 z-20 max-w-lg mx-auto px-3 pointer-events-none
+                        bottom-[calc(env(safe-area-inset-bottom)+4.25rem)]">
+          <button onClick={() => panierRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            aria-label={`Voir le panier : ${nbArticles}, ${totalPanier.toFixed(2)} €`}
+            className="pointer-events-auto w-full flex items-center gap-2.5 rounded-2xl bg-forest-700 text-white
+                       px-4 py-3 shadow-lg active:bg-forest-800 transition-colors
+                       focus:outline-none focus-visible:ring-2 focus-visible:ring-forest-400">
+            <IconCart size={20} className="shrink-0" />
+            <span className="text-sm font-medium">{nbArticles}</span>
+            <span className="ml-auto font-bold tabular-nums whitespace-nowrap">{totalPanier.toFixed(2)} €</span>
+            <IconChevronDown size={18} className="shrink-0" />
+          </button>
+        </div>
+      )}
+
+      {/* Messages brefs, hors du flux */}
+      <div aria-live="polite">
+        {flash && (
+          <div className="fixed top-[calc(env(safe-area-inset-top)+4.5rem)] inset-x-4 max-w-md mx-auto bg-gray-800 text-white py-3 rounded-xl z-50
+                          font-medium shadow-lg flex items-center justify-center gap-2">
+            <IconCheck size={18} className="text-green-400" />
+            {flash}
+          </div>
+        )}
+      </div>
+      <div aria-live="assertive">
+        {flashError && (
+          <div className="fixed top-[calc(env(safe-area-inset-top)+4.5rem)] inset-x-4 max-w-md mx-auto bg-red-600 text-white text-center py-3 rounded-xl z-50 font-medium shadow-lg">
+            {flashError}
+          </div>
+        )}
+      </div>
+
       {/* Modal ajout produit */}
       {modal && (
         <Sheet onClose={() => setModal(null)} className="max-h-[92vh] overflow-y-auto">
@@ -696,7 +728,7 @@ export default function SaisieVente() {
               </div>
             </div>
             <button onClick={() => setModal(null)} aria-label="Fermer"
-              className="text-gray-400 text-2xl leading-none p-1">&times;</button>
+              className="text-gray-500 p-1"><IconX size={20} /></button>
           </div>
 
           {/* Type */}
@@ -722,14 +754,14 @@ export default function SaisieVente() {
                 <button onClick={() => setUnite('bouteille')}
                   className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-sm font-medium border transition-colors
                     ${modal.unite === 'bouteille' ? 'bg-forest-500 text-white border-transparent' : 'border-gray-200 text-gray-600'}`}>
-                  <IconTag size={15} />
-                  Unité — {modal.produit.prix.toFixed(2)} €
+                  <IconTag size={16} className="shrink-0" />
+                  <span className="text-left leading-tight">Unité<span className="block font-semibold whitespace-nowrap">{modal.produit.prix.toFixed(2)} €</span></span>
                 </button>
                 <button onClick={() => setUnite('carton')}
                   className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-sm font-medium border transition-colors
                     ${modal.unite === 'carton' ? 'bg-forest-500 text-white border-transparent' : 'border-gray-200 text-gray-600'}`}>
-                  <IconBox size={15} />
-                  Carton de {modal.produit.carton_taille} — {modal.produit.carton_prix.toFixed(2)} €
+                  <IconBox size={16} className="shrink-0" />
+                  <span className="text-left leading-tight">Carton de {modal.produit.carton_taille}<span className="block font-semibold whitespace-nowrap">{modal.produit.carton_prix.toFixed(2)} €</span></span>
                 </button>
               </div>
             </div>
@@ -754,7 +786,7 @@ export default function SaisieVente() {
                 <IconPlus size={22} strokeWidth={2.4} />
               </button>
               {modal.type === 'normal' && (
-                <span className="text-lg font-semibold text-forest-600 ml-2">
+                <span className="text-lg font-semibold text-forest-600 whitespace-nowrap">
                   = {round2(itemTotal(modal) - modalRemise.montant).toFixed(2)} €
                 </span>
               )}

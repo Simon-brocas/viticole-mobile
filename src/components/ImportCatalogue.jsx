@@ -86,7 +86,7 @@ export default function ImportCatalogue({ salon, onImported }) {
           Exporter
         </button>
       </div>
-      <p className="text-[11px] text-gray-400 leading-snug">
+      <p className="text-[11px] text-gray-500 leading-snug">
         Fichier Excel (.xlsx) ou CSV. Colonnes reconnues : Nom, Prix, Catégorie, Carton, Prix carton, TVA (20 ou 5,5), Stock.
         Astuce : exportez le catalogue pour obtenir un modèle à compléter.
       </p>
@@ -110,7 +110,7 @@ export default function ImportCatalogue({ salon, onImported }) {
               <h3 className="font-bold text-gray-900">Importer le catalogue</h3>
               <p className="text-sm text-gray-500 truncate">{fichier.nom}</p>
             </div>
-            <button onClick={() => setFichier(null)} aria-label="Fermer" className="text-gray-400 p-1">
+            <button onClick={() => setFichier(null)} aria-label="Fermer" className="text-gray-500 p-1">
               <IconX size={20} />
             </button>
           </div>
@@ -132,7 +132,7 @@ export default function ImportCatalogue({ salon, onImported }) {
           <ul className="divide-y divide-gray-100 border-y border-gray-100">
             {lignesVisibles.map(l => (
               <li key={l.ligne} className="py-2 flex items-start gap-2 text-sm">
-                <span className="text-[11px] text-gray-400 w-9 shrink-0 pt-0.5">L{l.ligne}</span>
+                <span className="text-[11px] text-gray-500 w-9 shrink-0 pt-0.5">L{l.ligne}</span>
                 <div className="min-w-0 flex-1">
                   <div className="font-medium text-gray-900 truncate">{l.nom || '—'}</div>
                   {l.erreur

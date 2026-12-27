@@ -1,5 +1,5 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { createContext, useContext, useState } from 'react'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { createContext, useContext, useLayoutEffect, useState } from 'react'
 import Login from './pages/Login'
 import Salons from './pages/Salons'
 import SaisieVente from './pages/SaisieVente'
@@ -18,6 +18,13 @@ function Protected({ children }) {
   const { authed } = useContext(AuthCtx)
   if (!authed) return <Navigate to="/login" replace />
   return children
+}
+
+/** Chaque écran s'ouvre en haut : sinon il garde le défilement du précédent. */
+function HautDePage() {
+  const { pathname } = useLocation()
+  useLayoutEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  return null
 }
 
 export default function App() {
@@ -59,6 +66,7 @@ export default function App() {
     <AuthCtx.Provider value={{ authed, login, logout }}>
       <SalonCtx.Provider value={{ salon, selectSalon, clearSalon }}>
         <BrowserRouter useTransitions={false} basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+          <HautDePage />
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/salons" element={<Protected><Salons /></Protected>} />

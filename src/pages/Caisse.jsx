@@ -58,7 +58,7 @@ export default function Caisse() {
   const totalEspeces = [...rows.map(r => r.especes_encaissees), ...sansFond.map(j => j.especes)]
     .reduce((s, x) => s + x, 0)
 
-  if (loading) return <div className="text-center py-12 text-gray-400">Chargement…</div>
+  if (loading) return <div className="text-center py-12 text-gray-500">Chargement…</div>
 
   return (
     <div className="p-3 space-y-3">
@@ -128,8 +128,8 @@ export default function Caisse() {
 
       {/* Tableau journalier */}
       {rows.length === 0 ? (
-        <div className="text-center py-10 text-gray-400">
-          <IconCoins size={40} className="mx-auto mb-2 text-gray-300" />
+        <div className="text-center py-10 text-gray-500">
+          <IconCoins size={40} className="mx-auto mb-2 text-gray-400" />
           <p>Aucun jour saisi</p>
         </div>
       ) : (
@@ -144,15 +144,15 @@ export default function Caisse() {
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="bg-gray-50 rounded-lg p-2">
                   <div className="text-xs text-gray-500">Fond initial</div>
-                  <div className="font-semibold">{r.montant_initial.toFixed(2)} €</div>
+                  <div className="font-semibold text-sm min-[360px]:text-base whitespace-nowrap">{r.montant_initial.toFixed(2)} €</div>
                 </div>
                 <div className="bg-green-50 rounded-lg p-2">
                   <div className="text-xs text-green-600">Encaissé</div>
-                  <div className="font-semibold text-green-700">+ {r.especes_encaissees.toFixed(2)} €</div>
+                  <div className="font-semibold text-green-700 text-sm min-[360px]:text-base whitespace-nowrap">+ {r.especes_encaissees.toFixed(2)} €</div>
                 </div>
                 <div className="bg-forest-50 rounded-lg p-2 border border-forest-200">
                   <div className="text-xs text-forest-700">Solde caisse</div>
-                  <div className="font-bold text-forest-700">{r.solde.toFixed(2)} €</div>
+                  <div className="font-bold text-forest-700 text-sm min-[360px]:text-base whitespace-nowrap">{r.solde.toFixed(2)} €</div>
                 </div>
               </div>
               {/* Comptage de fin de journée */}

@@ -167,7 +167,7 @@ function ProduitsAdmin({ salon }) {
     setConfirmArchive(null)
   }
 
-  if (loading) return <div className="text-center py-8 text-gray-400">Chargement…</div>
+  if (loading) return <div className="text-center py-8 text-gray-500">Chargement…</div>
 
   const actifs = produits.filter(p => p.actif)
   const archives = produits.filter(p => !p.actif)
@@ -218,11 +218,11 @@ function ProduitsAdmin({ salon }) {
                 </button>
               ))}
             </div>
-            <span className="text-xs text-gray-400">Prix TTC · 5,5 % : jus, alimentaire</span>
+            <span className="text-xs text-gray-500">Prix TTC · 5,5 % : jus, alimentaire</span>
           </div>
           <div className="bg-gray-50 rounded-xl p-3 space-y-2">
             <p className="text-xs font-semibold text-gray-600 flex items-center gap-1.5">
-              <IconCamera size={14} className="text-gray-400" />
+              <IconCamera size={14} className="text-gray-500" />
               Photo (facultatif)
             </p>
             <div className="flex items-center gap-3">
@@ -230,7 +230,7 @@ function ProduitsAdmin({ salon }) {
                 <img src={photo.preview} alt="Aperçu de l'article"
                   className="w-16 h-16 rounded-xl object-cover border border-gray-200" />
               ) : (
-                <div className="w-16 h-16 rounded-xl bg-gray-100 flex items-center justify-center text-gray-300">
+                <div className="w-16 h-16 rounded-xl bg-gray-100 flex items-center justify-center text-gray-400">
                   <IconImage size={24} />
                 </div>
               )}
@@ -249,7 +249,7 @@ function ProduitsAdmin({ salon }) {
           </div>
           <div className="bg-gray-50 rounded-xl p-3 space-y-2">
             <p className="text-xs font-semibold text-gray-600 flex items-center gap-1.5">
-              <IconBox size={14} className="text-gray-400" />
+              <IconBox size={14} className="text-gray-500" />
               Vente en carton (facultatif)
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -266,7 +266,7 @@ function ProduitsAdmin({ salon }) {
                   onChange={e => setForm(f => ({ ...f, carton_prix: e.target.value }))} />
               </div>
             </div>
-            <p className="text-xs text-gray-400">Laissez vide pour vendre uniquement à la bouteille.</p>
+            <p className="text-xs text-gray-500">Laissez vide pour vendre uniquement à la bouteille.</p>
           </div>
           <div className="flex gap-2">
             <button type="submit" disabled={saving} className="btn-primary flex-1">
@@ -287,7 +287,7 @@ function ProduitsAdmin({ salon }) {
               <img src={api.photoUrl('produits', p.id, p.photo_updated)} alt=""
                 className="w-10 h-10 rounded-lg object-cover shrink-0" loading="lazy" />
             ) : (
-              <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center shrink-0 text-gray-300">
+              <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center shrink-0 text-gray-400">
                 <IconImage size={18} />
               </div>
             )}
@@ -301,11 +301,11 @@ function ProduitsAdmin({ salon }) {
               </div>
             </div>
             <button onClick={() => startEdit(p)} aria-label={`Modifier ${p.nom}`} title="Modifier"
-              className="p-2 rounded-lg text-gray-400 hover:text-forest-600 hover:bg-forest-50 transition-colors">
+              className="p-2 rounded-lg text-gray-500 hover:text-forest-600 hover:bg-forest-50 transition-colors">
               <IconPencil size={17} />
             </button>
             <button onClick={() => setConfirmArchive(p)} aria-label={`Archiver ${p.nom}`} title="Archiver"
-              className="p-2 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors">
+              className="p-2 rounded-lg text-gray-500 hover:text-red-500 hover:bg-red-50 transition-colors">
               <IconArchive size={17} />
             </button>
           </div>
@@ -325,7 +325,7 @@ function ProduitsAdmin({ salon }) {
                 <div key={p.id} className="flex items-center justify-between bg-white rounded-xl px-3 py-2 border border-gray-100 opacity-70">
                   <div>
                     <span className="text-sm text-gray-600">{p.nom}</span>
-                    <span className="text-xs text-gray-400 ml-2">{p.prix?.toFixed(2)} €</span>
+                    <span className="text-xs text-gray-500 ml-2">{p.prix?.toFixed(2)} €</span>
                   </div>
                   <button onClick={() => setActif(p, 1)}
                     className="text-xs text-forest-600 py-2 px-2 rounded-lg hover:bg-forest-50
@@ -405,7 +405,7 @@ function SalonAdmin({ salon }) {
     stock_restant: Math.round((d.stock_restant + (value - d.stock_initial)) * 2) / 2,
   }))
 
-  if (loading) return <div className="text-center py-8 text-gray-400">Chargement…</div>
+  if (loading) return <div className="text-center py-8 text-gray-500">Chargement…</div>
 
   const selected = produits.filter(p => p.selectionne)
   const rest = produits.filter(p => !p.selectionne)
@@ -445,7 +445,7 @@ function SalonAdmin({ salon }) {
             <div key={p.produit_id} className="flex items-center justify-between bg-white rounded-xl px-3 py-2 border border-gray-100">
               <div>
                 <span className="text-sm text-gray-700">{p.nom}</span>
-                <span className="text-xs text-gray-400 ml-2">{p.prix?.toFixed(2)} €</span>
+                <span className="text-xs text-gray-500 ml-2">{p.prix?.toFixed(2)} €</span>
               </div>
               <button onClick={() => toggle(p)} className="text-sm text-forest-600 underline py-2">Ajouter</button>
             </div>
@@ -458,7 +458,7 @@ function SalonAdmin({ salon }) {
           <div className="flex items-center justify-between">
             <h3 className="font-bold">Stock — {editing.nom}</h3>
             <button onClick={() => setEditing(null)} aria-label="Fermer"
-              className="text-gray-400 hover:text-gray-600 p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+              className="text-gray-500 hover:text-gray-600 p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
               <IconX size={19} />
             </button>
           </div>
@@ -747,14 +747,14 @@ function DonneesAdmin() {
           Une sauvegarde est créée à chaque ouverture de l'application. Sont conservées les 5 dernières, plus une par jour sur les 14 derniers jours.
         </p>
         {backups.length === 0 ? (
-          <p className="text-sm text-gray-400 text-center py-3">Aucune sauvegarde pour l'instant</p>
+          <p className="text-sm text-gray-500 text-center py-3">Aucune sauvegarde pour l'instant</p>
         ) : (
           <div className="space-y-1">
             {backups.map(b => (
               <div key={b.key} className="flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2">
                 <div>
                   <div className="text-sm text-gray-700">{libelleSauvegarde(b.key)}</div>
-                  <div className="text-xs text-gray-400">{fmtSize(b.size)}</div>
+                  <div className="text-xs text-gray-500">{fmtSize(b.size)}</div>
                 </div>
                 <button onClick={() => setConfirmRestore(b.key)} disabled={busy}
                   className="text-sm text-forest-600 py-2 px-2 rounded-lg hover:bg-forest-50
@@ -785,7 +785,7 @@ function DonneesAdmin() {
             )}
           </p>
           {storage.usage != null && (
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-gray-500">
               Espace utilisé : {fmtSize(storage.usage)}
             </p>
           )}

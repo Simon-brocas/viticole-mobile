@@ -24,6 +24,7 @@ export default function ComptageCaisse({ salonId, row, onClose, onSaved }) {
   const [error, setError] = useState('')
 
   const total = totalDetail(detail)
+  const vide = !row.comptage && Object.values(detail).every(n => n === '') // rien compté : pas encore d'écart
   const ecart = lireEcart(total - row.solde)
 
   const setNombre = (c, value) => setDetail(d => ({ ...d, [c]: value.replace(/\D/g, '').slice(0, 6) }))
@@ -59,7 +60,7 @@ export default function ComptageCaisse({ salonId, row, onClose, onSaved }) {
           <h3 className="font-bold text-gray-900">Compter la caisse</h3>
           <p className="text-sm text-gray-500 first-letter:uppercase">{dateLongue(row.date)}</p>
         </div>
-        <button onClick={onClose} aria-label="Fermer" className="text-gray-400 p-1">
+        <button onClick={onClose} aria-label="Fermer" className="text-gray-500 p-1">
           <IconX size={20} />
         </button>
       </div>
@@ -90,7 +91,7 @@ export default function ComptageCaisse({ salonId, row, onClose, onSaved }) {
                     className="w-9 h-9 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center active:bg-gray-200">
                     <IconPlus size={16} strokeWidth={2.4} />
                   </button>
-                  <span className={`ml-auto text-sm tabular-nums ${n ? 'font-semibold text-gray-900' : 'text-gray-300'}`}>
+                  <span className={`ml-auto text-sm tabular-nums ${n ? 'font-semibold text-gray-900' : 'text-gray-400'}`}>
                     {euros((c * n) / 100)}
                   </span>
                 </div>
@@ -116,10 +117,10 @@ export default function ComptageCaisse({ salonId, row, onClose, onSaved }) {
             </div>
           </div>
         </div>
-        <div className={`flex justify-between font-semibold rounded-lg px-3 py-2 ${TON_ECART[ecart.ton]}`}
+        <div className={`flex justify-between font-semibold rounded-lg px-3 py-2 ${vide ? 'bg-gray-50 text-gray-500' : TON_ECART[ecart.ton]}`}
           aria-live="polite">
-          <span>{ecart.libelle}</span>
-          <span className="tabular-nums">{ecartSigne(ecart.e)}</span>
+          <span>{vide ? 'Écart' : ecart.libelle}</span>
+          <span className="tabular-nums">{vide ? '—' : ecartSigne(ecart.e)}</span>
         </div>
         <div className="flex gap-2">
           <button onClick={enregistrer} disabled={saving} className="btn-primary flex-1">

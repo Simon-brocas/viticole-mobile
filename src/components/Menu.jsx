@@ -57,7 +57,7 @@ export function MenuItem({ icon, children, onClick, danger = false }) {
                   ${danger
                     ? 'text-red-600 hover:bg-red-50'
                     : 'text-gray-700 hover:bg-gray-50'}`}>
-      {icon && <span className={danger ? 'text-red-400' : 'text-gray-400'}>{icon}</span>}
+      {icon && <span className={danger ? 'text-red-400' : 'text-gray-500'}>{icon}</span>}
       {children}
     </button>
   )

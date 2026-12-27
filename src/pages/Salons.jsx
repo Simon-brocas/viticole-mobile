@@ -20,6 +20,16 @@ function fmt(d) {
   return new Date(`${d}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
+/** « 26 → 27 déc. 2026 » : mois et année ne sont pas répétés s'ils sont communs. */
+function periode(debut, fin) {
+  if (!debut || !fin || debut === fin) return fmt(debut || fin)
+  const memeAnnee = debut.slice(0, 4) === fin.slice(0, 4)
+  const memeMois = memeAnnee && debut.slice(0, 7) === fin.slice(0, 7)
+  const court = new Date(`${debut}T12:00`).toLocaleDateString('fr-FR',
+    memeMois ? { day: 'numeric' } : { day: 'numeric', month: 'short', ...(memeAnnee ? {} : { year: 'numeric' }) })
+  return `${court} → ${fmt(fin)}`
+}
+
 export default function Salons() {
   const { logout } = useContext(AuthCtx)
   const { selectSalon } = useContext(SalonCtx)
@@ -130,11 +140,11 @@ export default function Salons() {
   const actifs = salons.filter(s => s.actif)
 
   return (
-    <div className="min-h-screen"
+    <div className="min-h-screen flex flex-col"
       style={{ background: 'linear-gradient(160deg, #102d20 0%, #1e5038 45%, #276749 100%)' }}>
 
       {/* Header */}
-      <header className="px-5 pt-12 pb-6 flex items-start justify-between">
+      <header className="px-5 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-6 flex items-start justify-between">
         <div className="flex items-center gap-3">
           <Logo size={44} variant="glass" />
           <div>
@@ -149,7 +159,7 @@ export default function Salons() {
       </header>
 
       {/* Contenu */}
-      <div className="bg-gray-50 rounded-t-3xl min-h-[calc(100vh-130px)] px-4 pt-5 pb-8">
+      <div className="bg-gray-50 rounded-t-3xl flex-1 px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+2rem)]">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-gray-800">Choisir un salon</h2>
           {!showForm && (
@@ -201,10 +211,10 @@ export default function Salons() {
         )}
 
         {loading ? (
-          <div className="text-center py-16 text-gray-400">Chargement…</div>
+          <div className="text-center py-16 text-gray-500">Chargement…</div>
         ) : actifs.length === 0 ? (
-          <div className="text-center py-16 text-gray-400">
-            <IconClipboard size={44} className="mx-auto mb-3 text-gray-300" />
+          <div className="text-center py-16 text-gray-500">
+            <IconClipboard size={44} className="mx-auto mb-3 text-gray-400" />
             <p className="font-medium">Aucun salon créé</p>
             <p className="text-sm mt-1">Créez votre premier salon ci-dessus</p>
           </div>
@@ -224,7 +234,7 @@ export default function Salons() {
                       <button onClick={() => removePhoto(s.id)}
                         aria-label={`Retirer la photo du salon ${s.nom}`}
                         className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white border border-gray-200
-                                   text-gray-400 hover:text-red-500 shadow-card flex items-center justify-center">
+                                   text-gray-500 hover:text-red-500 shadow-card flex items-center justify-center">
                         <IconX size={11} strokeWidth={2.5} />
                       </button>
                     </div>
@@ -232,39 +242,41 @@ export default function Salons() {
                     <button onClick={() => choosePhoto(s.id)}
                       aria-label={`Ajouter une photo au salon ${s.nom}`}
                       className="w-16 h-16 rounded-xl bg-gray-50 border border-dashed border-gray-200
-                                 flex items-center justify-center text-gray-300 hover:text-forest-400
+                                 flex items-center justify-center text-gray-400 hover:text-forest-400
                                  hover:border-forest-200 transition-colors shrink-0">
                       <IconCamera size={22} />
                     </button>
                   )}
-                  <button onClick={() => pick(s)} className="flex-1 text-left">
+                  <button onClick={() => pick(s)} className="flex-1 min-w-0 text-left">
                     <div className="flex items-start justify-between">
                       <div>
                         <div className="font-bold text-gray-900 text-base">{s.nom}</div>
                         {s.lieu && (
                           <div className="text-sm text-gray-500 mt-0.5 flex items-center gap-1">
-                            <IconPin size={13} className="text-gray-400 shrink-0" />{s.lieu}
+                            <IconPin size={13} className="text-gray-500 shrink-0" />{s.lieu}
                           </div>
                         )}
                         {(s.date_debut || s.date_fin) && (
-                          <div className="text-xs text-gray-400 mt-1 font-medium">
-                            {fmt(s.date_debut)}{s.date_fin ? ` → ${fmt(s.date_fin)}` : ''}
+                          <div className="text-xs text-gray-500 mt-1 font-medium">
+                            {periode(s.date_debut, s.date_fin)}
                           </div>
                         )}
                       </div>
-                      <span className="text-gray-300 text-xl mt-0.5" aria-hidden="true">›</span>
+                      <span className="text-gray-400 text-xl mt-0.5" aria-hidden="true">›</span>
                     </div>
                   </button>
-                  <button onClick={() => ouvrirDuplication(s)}
-                    aria-label={`Dupliquer le salon ${s.nom}`} title="Dupliquer"
-                    className="text-gray-300 hover:text-forest-600 transition-colors p-2 rounded-lg hover:bg-forest-50">
-                    <IconCopy size={17} />
-                  </button>
-                  <button onClick={() => setConfirmDelete(s)}
-                    aria-label={`Supprimer le salon ${s.nom}`}
-                    className="text-gray-300 hover:text-red-500 transition-colors p-2 rounded-lg hover:bg-red-50">
-                    <IconTrash size={17} />
-                  </button>
+                  <div className="flex flex-col -my-1.5 -mr-2 shrink-0">
+                    <button onClick={() => ouvrirDuplication(s)}
+                      aria-label={`Dupliquer le salon ${s.nom}`} title="Dupliquer"
+                      className="text-gray-400 hover:text-forest-600 transition-colors p-2 rounded-lg hover:bg-forest-50">
+                      <IconCopy size={17} />
+                    </button>
+                    <button onClick={() => setConfirmDelete(s)}
+                      aria-label={`Supprimer le salon ${s.nom}`}
+                      className="text-gray-400 hover:text-red-500 transition-colors p-2 rounded-lg hover:bg-red-50">
+                      <IconTrash size={17} />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -284,7 +296,7 @@ export default function Salons() {
                 <h3 className="font-bold text-gray-900">Dupliquer un salon</h3>
                 <p className="text-sm text-gray-500">À partir de « {dup.source.nom} » : mêmes articles et seuils d'alerte</p>
               </div>
-              <button type="button" onClick={() => setDup(null)} aria-label="Fermer" className="text-gray-400 p-1">
+              <button type="button" onClick={() => setDup(null)} aria-label="Fermer" className="text-gray-500 p-1">
                 <IconX size={20} />
               </button>
             </div>
@@ -329,7 +341,7 @@ export default function Salons() {
                 ))}
               </div>
             </fieldset>
-            <p className="text-xs text-gray-400">Les ventes, la caisse et la photo ne sont pas copiées.</p>
+            <p className="text-xs text-gray-500">Les ventes, la caisse et la photo ne sont pas copiées.</p>
             <div className="flex gap-2">
               <button type="submit" className="btn-primary flex-1" disabled={saving}>
                 {saving ? 'Création…' : 'Créer le salon'}

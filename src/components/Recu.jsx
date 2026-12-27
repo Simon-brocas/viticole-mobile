@@ -79,13 +79,13 @@ export default function Recu({ salonId, ticketId, onClose, onAnnule }) {
               <li key={i} className="text-sm">
                 <div className="flex justify-between gap-3">
                   <span className="font-medium text-gray-900">{l.nom}</span>
-                  {l.type === 'normal' && <span className="tabular-nums">{euros(l.brut)}</span>}
+                  {l.type === 'normal' && <span className="tabular-nums whitespace-nowrap">{euros(l.brut)}</span>}
                 </div>
                 <div className="text-xs text-gray-500">{quantiteLigne(l)}</div>
                 {l.remise && (
                   <div className="flex justify-between text-xs text-rose-600">
                     <span>{texteRemise('Remise', l.remise)}</span>
-                    <span className="tabular-nums">−{euros(l.remise_ligne)}</span>
+                    <span className="tabular-nums whitespace-nowrap">−{euros(l.remise_ligne)}</span>
                   </div>
                 )}
               </li>
@@ -95,27 +95,27 @@ export default function Recu({ salonId, ticketId, onClose, onAnnule }) {
           <div className="border-t border-dashed border-gray-200 pt-2 space-y-1 text-sm">
             {(t.remise_lignes > 0 || t.remise_ticket > 0) && (
               <div className="flex justify-between text-gray-600">
-                <span>Sous-total</span><span className="tabular-nums">{euros(t.total_brut)}</span>
+                <span>Sous-total</span><span className="tabular-nums whitespace-nowrap">{euros(t.total_brut)}</span>
               </div>
             )}
             {t.remise_lignes > 0 && (
               <div className="flex justify-between text-rose-600">
-                <span>Remises articles</span><span className="tabular-nums">−{euros(t.remise_lignes)}</span>
+                <span>Remises articles</span><span className="tabular-nums whitespace-nowrap">−{euros(t.remise_lignes)}</span>
               </div>
             )}
             {remiseTicket && (
               <div className="flex justify-between text-rose-600">
                 <span>{texteRemise('Remise ticket', remiseTicket)}</span>
-                <span className="tabular-nums">−{euros(t.remise_ticket)}</span>
+                <span className="tabular-nums whitespace-nowrap">−{euros(t.remise_ticket)}</span>
               </div>
             )}
             <div className="flex justify-between font-bold text-lg text-gray-900">
-              <span>Total</span><span className="tabular-nums">{euros(t.total)}</span>
+              <span>Total</span><span className="tabular-nums whitespace-nowrap">{euros(t.total)}</span>
             </div>
             <TableTva tva={tva} className="text-xs text-gray-500" />
             <div className="text-xs text-gray-500">{paiementTexte(t)}</div>
           </div>
-          <div className="text-center text-xs text-gray-400 pt-1">Merci de votre visite !</div>
+          <div className="text-center text-xs text-gray-500 pt-1">Merci de votre visite !</div>
         </div>
       )}
 

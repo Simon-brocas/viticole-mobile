@@ -14,7 +14,8 @@ export function Sheet({ onClose, children, className = '', label }) {
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-end" onClick={onClose}
       role="dialog" aria-modal="true" aria-label={label}>
-      <div className={`bg-white rounded-t-2xl w-full max-w-lg mx-auto p-5 space-y-4 ${className}`}
+      <div className={`bg-white rounded-t-2xl w-full max-w-lg mx-auto p-5 space-y-4 animate-sheet
+                       pb-[calc(env(safe-area-inset-bottom)+1.25rem)] ${className}`}
         onClick={e => e.stopPropagation()}>
         {children}
       </div>

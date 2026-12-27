@@ -54,7 +54,7 @@ export default function ZCaisse({ salon, dates, initialDate, onClose }) {
           <div className="print-zone card space-y-4">
             {/* En-tête */}
             <div className="text-center border-b border-dashed border-gray-200 pb-3">
-              <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Z de caisse</div>
+              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Z de caisse</div>
               <div className="font-bold text-gray-900 text-lg mt-0.5">{z.salon.nom}</div>
               {z.salon.lieu && <div className="text-sm text-gray-500">{z.salon.lieu}</div>}
               <div className="text-sm font-medium text-gray-700 mt-1 first-letter:uppercase">{dateLongue(z.date)}</div>
@@ -77,7 +77,7 @@ export default function ZCaisse({ salon, dates, initialDate, onClose }) {
                 <div key={label} className="bg-gray-50 rounded-xl p-2">
                   <div className="font-bold text-sm text-gray-900">{euros(val)}</div>
                   <div className="text-[11px] text-gray-500 font-medium flex items-center justify-center gap-1 mt-0.5">
-                    <Icon size={13} className="text-gray-400" />{label}
+                    <Icon size={13} className="text-gray-500" />{label}
                   </div>
                 </div>
               ))}
@@ -128,7 +128,7 @@ export default function ZCaisse({ salon, dates, initialDate, onClose }) {
                 </div>
                 <div>
                   <dt className="text-[11px] text-gray-500">Remises accordées</dt>
-                  <dd className="font-bold text-rose-600">{euros(z.tickets.remises)}</dd>
+                  <dd className={`font-bold ${z.tickets.remises > 0 ? 'text-rose-600' : 'text-gray-800'}`}>{euros(z.tickets.remises)}</dd>
                 </div>
               </dl>
             )}
@@ -195,7 +195,7 @@ export default function ZCaisse({ salon, dates, initialDate, onClose }) {
               )}
             </div>
 
-            <div className="text-center text-[11px] text-gray-400 border-t border-dashed border-gray-200 pt-2">
+            <div className="text-center text-[11px] text-gray-500 border-t border-dashed border-gray-200 pt-2">
               Édité le {dateCourte(z.edite_le.date)} à {z.edite_le.heure} · récapitulatif non certifié
             </div>
           </div>

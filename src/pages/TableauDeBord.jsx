@@ -25,7 +25,7 @@ export default function TableauDeBord() {
   }, [salon.id, date])
 
   if (erreur) return <div role="alert" className="p-3 text-sm text-red-700">{erreur}</div>
-  if (!bilan) return <div className="text-center py-12 text-gray-400">Chargement…</div>
+  if (!bilan) return <div className="text-center py-12 text-gray-500">Chargement…</div>
 
   const { kpi, articles, heures, jours, gratuits } = bilan
   const vide = kpi.ca === 0 && gratuits.valeur === 0
@@ -47,7 +47,7 @@ export default function TableauDeBord() {
       </div>
 
       {vide ? (
-        <div className="text-center py-10 text-gray-400">Aucune vente {date ? `le ${dateCourte(date)}` : 'pour ce salon'}</div>
+        <div className="text-center py-10 text-gray-500">Aucune vente {date ? `le ${dateCourte(date)}` : 'pour ce salon'}</div>
       ) : (
         <>
           {/* Chiffres clés */}
@@ -88,7 +88,7 @@ export default function TableauDeBord() {
                 {visibles.map((a, i) => (
                   <li key={a.produit_id}>
                     <div className="flex justify-between gap-2 text-sm">
-                      <span className="truncate"><span className="text-gray-400 tabular-nums mr-1.5">{i + 1}.</span>{a.nom}</span>
+                      <span className="truncate"><span className="text-gray-500 tabular-nums mr-1.5">{i + 1}.</span>{a.nom}</span>
                       <span className="whitespace-nowrap tabular-nums font-semibold">
                         {critere === 'ca' ? euros(a.ca) : `${quantite(a.unites)} u.`}
                       </span>

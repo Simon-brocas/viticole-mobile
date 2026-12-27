@@ -86,7 +86,7 @@ export default function Layout() {
           <NavLink key={to} to={to}
             className={({ isActive }) =>
               `flex-1 flex flex-col items-center pt-2 pb-1.5 gap-1 transition-colors
-               border-t-2 ${isActive ? 'border-forest-500 text-forest-600' : 'border-transparent text-gray-400'}`
+               border-t-2 ${isActive ? 'border-forest-500 text-forest-600' : 'border-transparent text-gray-500'}`
             }>
             {({ isActive }) => (
               <>

@@ -175,3 +175,24 @@ export function baseFiabilite({ incompatible = false } = {}) {
   if (incompatible) d.exec('DROP TABLE ventes; CREATE TABLE ventes (id INTEGER PRIMARY KEY, note TEXT)')
   return d.export()
 }
+
+/** Trois salons vendus (dont un supprimé) et un vide, pour la comparaison. */
+export function baseComparaison() {
+  const d = nouvelleBase()
+  const salon = (nom, lieu) => ops.createSalon(d, { nom, lieu }).id
+  const paris = salon('Salon de Paris', 'Paris'), tours = salon('Marché de Tours', 'Tours'), vieux = salon('Ancien salon', '')
+  const ids = articles(d, paris, [['Chinon rouge', 10, '', 100], ['Crémant de Loire', 15, '', 100]])
+  for (const s of [tours, vieux]) for (const id of Object.values(ids)) {
+    ops.updateSalonProduit(d, s, id, { selectionne: 1, stock_initial: 100, stock_restant: 100 })
+  }
+  const v = (s, date, nom, quantite) =>
+    ops.ajouterVente(d, s, { date, heure: '10:00', mode_paiement: 'CB', items: [{ produit_id: ids[nom], quantite }] })
+  // Paris : 200 € sur 2 jours (100 par jour), 4 tickets de 50 ; Tours : 150 € sur 1 jour, 1 ticket
+  for (const date of ['2026-10-03', '2026-10-04']) { v(paris, date, 'Chinon rouge', 5); v(paris, date, 'Chinon rouge', 5) }
+  v(tours, '2026-11-14', 'Crémant de Loire', 10)
+  ops.ajouterVente(d, tours, { date: '2026-11-15', heure: '10:00', items: [{ produit_id: ids['Chinon rouge'], quantite: 1, type_quantite: 'offert' }] })
+  v(vieux, '2025-01-10', 'Chinon rouge', 50)
+  ops.updateSalon(d, vieux, { nom: 'Ancien salon', actif: 0 })
+  salon('Salon vide', '')
+  return d.export()
+}

@@ -26,3 +26,9 @@ export const pourcent = x => `${String(x).replace('.', ',')} %`
 
 /** Quantité de dégustation : 3.5 → « 3,5 » */
 export const quantite = x => String(x).replace('.', ',')
+
+/** Salons classés selon un critère (ca, ca_jour, ticket_moyen) ; sans valeur en dernier. */
+export function classerSalons(salons, critere = 'ca') {
+  return [...salons].sort((a, b) =>
+    (b[critere] ?? -1) - (a[critere] ?? -1) || b.ca - a.ca || a.nom.localeCompare(b.nom))
+}

@@ -1223,6 +1223,50 @@ export function getStats(db, salonId, date = null) {
 // ventes par heure et par jour, ticket moyen, valeur des dégustations et des
 // offerts (au prix de vente : le coût d'achat n'est pas connu de l'app).
 
+/**
+ * Comparaison des salons actifs ayant au moins une vente payante : CA, jours de
+ * vente, CA par jour, tickets, meilleur article, dégustations et offerts.
+ * Ticket moyen null pour un salon saisi sur le PC (ventes sans ticket).
+ */
+export function comparerSalons(db) {
+  const parSalon = sql => new Map(queryAll(db, sql).map(r => [r.salon_id, r]))
+  const tickets = parSalon(`
+    SELECT salon_id, COUNT(*) AS nb, SUM(total) AS ca
+    FROM tickets WHERE annule = 0 AND total > 0 GROUP BY salon_id
+  `)
+  const gratuits = parSalon(`
+    SELECT salon_id, SUM(quantite * prix_unitaire) AS valeur
+    FROM ventes WHERE type_quantite IN ('degustation', 'offert') GROUP BY salon_id
+  `)
+  const meilleurs = new Map()
+  for (const r of queryAll(db, `
+    SELECT v.salon_id, p.nom, SUM(v.total) AS ca, SUM(v.nb_bouteilles) AS unites
+    FROM ventes v JOIN produits p ON p.id = v.produit_id
+    WHERE v.type_quantite = 'normal' GROUP BY v.salon_id, v.produit_id
+    ORDER BY ca DESC, unites DESC, p.nom
+  `)) if (!meilleurs.has(r.salon_id)) meilleurs.set(r.salon_id, r.nom)
+
+  return queryAll(db, `
+    SELECT s.id, s.nom, s.lieu, SUM(v.total) AS ca, SUM(v.nb_bouteilles) AS unites,
+           COUNT(DISTINCT v.date) AS nb_jours, MIN(v.date) AS premier_jour, MAX(v.date) AS dernier_jour
+    FROM salons s JOIN ventes v ON v.salon_id = s.id
+    WHERE s.actif = 1 AND v.type_quantite = 'normal'
+    GROUP BY s.id HAVING SUM(v.total) > 0
+    ORDER BY ca DESC, s.nom
+  `).map(s => {
+    const t = tickets.get(s.id)
+    return {
+      ...s,
+      ca: round2(s.ca),
+      ca_jour: round2(s.ca / Math.max(1, s.nb_jours)),
+      nb_tickets: t?.nb ?? 0,
+      ticket_moyen: t ? round2(t.ca / t.nb) : null,
+      meilleur_article: meilleurs.get(s.id),
+      valeur_gratuits: round2(gratuits.get(s.id)?.valeur ?? 0),
+    }
+  })
+}
+
 /** Tableau de bord du salon, ou d'une journée si date (AAAA-MM-JJ) est fournie. */
 export function getTableauDeBord(db, salonId, date = null) {
   if (date !== null && !isDate(date)) throw new ApiError('Date invalide.')

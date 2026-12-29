@@ -42,6 +42,9 @@ Mêmes fonctionnalités que le logiciel de bureau, même interface :
   meilleures ventes (par CA ou par quantité, part du CA) ; ventes par heure
   avec l'heure la plus forte ; CA et tickets par jour ; dégustations et
   offerts valorisés au prix de vente (le prix d'achat n'est pas connu)
+- **Comparaison des salons** (Bilan → Comparer les salons) : salons classés par
+  CA total, CA par jour de vente ou ticket moyen, avec tickets, meilleur article
+  et valeur des dégustations. Prix du stand et prix d'achat non déduits
 - **Z de caisse** (Récap → Z du jour) : rapport de fin de journée (CA par mode,
   détail par article, caisse espèces), à partager ou imprimer / enregistrer en
   PDF. Récapitulatif non certifié (pas une caisse NF525)

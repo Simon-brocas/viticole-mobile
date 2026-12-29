@@ -11,7 +11,7 @@ import { reconcilierPanier } from '../src/utils/panier.js'
 import { prixArrondis } from '../src/utils/remise.js'
 import { libelleVersion } from '../src/utils/version.js'
 import { lirePreferencesRetour, SON_SUCCES, SON_REFUS } from '../src/utils/retour.js'
-import { heureForte, classerArticles, plageHeure, pourcent } from '../src/utils/bilan.js'
+import { heureForte, classerArticles, classerSalons, plageHeure, pourcent } from '../src/utils/bilan.js'
 import { tauxDesTickets, resumeArticles, enTetesTickets, ligneTicket, totauxTickets } from '../src/utils/tickets-excel.js'
 import { horodatageUtc, rappelJourPasse, rappelFinDeJournee, texteDernierExport, libelleSauvegarde } from '../src/utils/sauvegarde.js'
 import { zTexte, detailArticle, dateLongue } from '../src/utils/z.js'
@@ -1069,6 +1069,44 @@ console.log('— Tableau de bord')
   ops.setCaisse(d, s, { date: '2026-12-01', montant_initial: 0 })
   ok(texte() === '2026-12-02:4', 'fond saisi, même à 0 : jour retiré')
   ok(libelleSauvegarde('viticole-2026-12-01-09-05-00') === '01/12/2026 à 09:05' && libelleSauvegarde('x') === 'x', 'date d’une sauvegarde')
+  d.close()
+}
+
+console.log('— Comparaison des salons')
+{
+  const d = new SQL.Database()
+  ops.initSchema(d)
+  ok(ops.comparerSalons(d).length === 0, 'aucun salon : liste vide')
+  const p = ops.createProduit(d, { nom: 'Rouge', prix: 10 }).id
+  const q = ops.createProduit(d, { nom: 'Bulles', prix: 15 }).id
+  const salon = nom => {
+    const id = ops.createSalon(d, { nom }).id
+    for (const x of [p, q]) ops.updateSalonProduit(d, id, x, { selectionne: 1, stock_initial: 100, stock_restant: 100 })
+    return id
+  }
+  const a = salon('A'), b = salon('B'), pc = salon('PC'), vide = salon('Vide')
+  const v = (s, date, produit_id, quantite, x = {}) =>
+    ops.ajouterVente(d, s, { date, heure: '10:00', mode_paiement: 'CB', items: [{ produit_id, quantite, ...x }] })
+  v(a, '2026-10-03', p, 6); v(a, '2026-10-04', q, 2); v(a, '2026-10-04', p, 1, { remise: { type: 'eur', valeur: 1 } })
+  v(b, '2026-10-10', q, 5)
+  v(b, '2026-10-11', p, 2, { type_quantite: 'offert' })
+  const annule = v(b, '2026-10-12', p, 9).ticket.id
+  ops.annulerTicket(d, b, annule)
+  d.run(`INSERT INTO ventes (salon_id, produit_id, type_quantite, quantite, unite, nb_bouteilles, prix_unitaire, mode_paiement, total, date, heure)
+         VALUES (?, ?, 'normal', 1, 'bouteille', 1, 10, 'CB', 10, '2026-09-01', '10:00')`, [pc, p])
+  v(vide, '2026-10-20', p, 1, { type_quantite: 'offert' })
+
+  const r = ops.comparerSalons(d)
+  ok(r.map(x => x.nom).join() === 'A,B,PC', 'classés par CA, sans le salon qui n’a que des offerts')
+  const [A, B, P] = r
+  ok(A.ca === 99 && A.nb_jours === 2 && A.ca_jour === 49.5 && A.nb_tickets === 3 && A.ticket_moyen === 33, 'A : 60 + 30 + 9 (remise déduite), 2 jours, 3 tickets')
+  ok(A.meilleur_article === 'Rouge' && A.unites === 9 && A.premier_jour === '2026-10-03' && A.dernier_jour === '2026-10-04', 'A : meilleur article, unités, dates')
+  ok(B.ca === 75 && B.nb_jours === 1 && B.nb_tickets === 1 && B.valeur_gratuits === 20, 'B : ticket annulé exclu, jour d’offerts non compté, offerts valorisés')
+  ok(P.ca === 10 && P.ticket_moyen === null && P.nb_tickets === 0, 'ventes du PC sans ticket : pas de ticket moyen')
+  ok(r.every(x => x.ca === ops.getTableauDeBord(d, x.id).kpi.ca && x.ticket_moyen === ops.getTableauDeBord(d, x.id).kpi.ticket_moyen), 'mêmes chiffres que le tableau de bord')
+  ok(classerSalons(r, 'ca_jour').map(x => x.nom).join() === 'B,A,PC' && classerSalons(r, 'ticket_moyen').map(x => x.nom).join() === 'B,A,PC', 'classement par jour et par ticket moyen')
+  ops.updateSalon(d, a, { nom: 'A', actif: 0 })
+  ok(ops.comparerSalons(d).map(x => x.nom).join() === 'B,PC', 'salon supprimé retiré')
   d.close()
 }
 

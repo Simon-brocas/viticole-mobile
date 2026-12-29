@@ -67,6 +67,7 @@ export const api = {
 
   // ── Salons ──────────────────────────────────────────────────────────────────
   getSalons: () => read(db => ops.getSalons(db)),
+  comparerSalons: () => read(db => ops.comparerSalons(db)),
   createSalon: d => write(db => ops.createSalon(db, d)),
   updateSalon: (id, d) => write(db => ops.updateSalon(db, id, d)),
   // stocks : 'restant' | 'initial' | 'zero'

@@ -4,6 +4,7 @@ import { AuthCtx, SalonCtx } from '../App'
 import { api } from '../api'
 import { ConfirmModal, Sheet } from '../components/Modal'
 import { resizeImage } from '../utils/image'
+import { periode } from '../utils/periode'
 import Logo from '../components/Logo'
 import { APP_NAME, APP_TAGLINE } from '../branding'
 import { IconPin, IconClipboard, IconCamera, IconX, IconPower, IconPlus, IconTrash, IconCopy, IconCheck } from '../components/Icons'
@@ -13,22 +14,6 @@ const CHOIX_STOCKS = [
   { key: 'initial', label: 'Même stock initial', aide: 'Comme au départ du salon' },
   { key: 'zero', label: 'Sans stock', aide: 'Articles seulement, stocks à saisir' },
 ]
-
-function fmt(d) {
-  if (!d) return ''
-  // Midi : la date seule serait lue en UTC et reculerait d'un jour à l'ouest (Antilles, Québec)
-  return new Date(`${d}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
-/** « 26 → 27 déc. 2026 » : mois et année ne sont pas répétés s'ils sont communs. */
-function periode(debut, fin) {
-  if (!debut || !fin || debut === fin) return fmt(debut || fin)
-  const memeAnnee = debut.slice(0, 4) === fin.slice(0, 4)
-  const memeMois = memeAnnee && debut.slice(0, 7) === fin.slice(0, 7)
-  const court = new Date(`${debut}T12:00`).toLocaleDateString('fr-FR',
-    memeMois ? { day: 'numeric' } : { day: 'numeric', month: 'short', ...(memeAnnee ? {} : { year: 'numeric' }) })
-  return `${court} → ${fmt(fin)}`
-}
 
 export default function Salons() {
   const { logout } = useContext(AuthCtx)

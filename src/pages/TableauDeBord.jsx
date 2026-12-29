@@ -2,14 +2,35 @@ import { useState, useEffect, useContext } from 'react'
 import { SalonCtx } from '../App'
 import { api } from '../api'
 import { dateCourte, euros } from '../utils/z'
+import ComparaisonSalons from '../components/ComparaisonSalons'
 import { libelleHeure, plageHeure, heureForte, classerArticles, pourcent, quantite } from '../utils/bilan'
+
+/** Onglet Bilan : le salon ouvert, ou la comparaison de tous les salons. */
+export default function TableauDeBord() {
+  const { salon } = useContext(SalonCtx)
+  const [vue, setVue] = useState('salon')
+  return (
+    <div className="p-3 space-y-3">
+      <div className="grid grid-cols-2 bg-gray-100 rounded-xl p-1" role="group" aria-label="Vue du bilan">
+        {[['salon', 'Ce salon'], ['tous', 'Comparer les salons']].map(([k, l]) => (
+          <button key={k} onClick={() => setVue(k)} aria-pressed={vue === k}
+            className={`py-2 rounded-lg text-sm font-semibold transition-colors
+              ${vue === k ? 'bg-forest-500 text-white' : 'text-gray-600'}`}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {vue === 'salon' ? <BilanSalon /> : <ComparaisonSalons salonId={salon.id} />}
+    </div>
+  )
+}
 
 /**
  * Tableau de bord du salon : pour savoir quoi emporter et quand renforcer le
  * stand. Meilleures ventes, heures et jours forts, ticket moyen, valeur des
  * dégustations et des offerts. Toutes les dates ou une journée.
  */
-export default function TableauDeBord() {
+function BilanSalon() {
   const { salon } = useContext(SalonCtx)
   const [dates, setDates] = useState([])
   const [date, setDate] = useState('')
@@ -24,7 +45,7 @@ export default function TableauDeBord() {
     api.getTableauDeBord(salon.id, date || null).then(setBilan).catch(e => setErreur(e.message))
   }, [salon.id, date])
 
-  if (erreur) return <div role="alert" className="p-3 text-sm text-red-700">{erreur}</div>
+  if (erreur) return <div role="alert" className="text-sm text-red-700">{erreur}</div>
   if (!bilan) return <div className="text-center py-12 text-gray-500">Chargement…</div>
 
   const { kpi, articles, heures, jours, gratuits } = bilan
@@ -37,7 +58,7 @@ export default function TableauDeBord() {
   const maxJour = Math.max(...jours.map(j => j.ca), 0)
 
   return (
-    <div className="p-3 space-y-3">
+    <div className="space-y-3">
       <div className="flex items-center gap-2">
         <h2 className="font-bold text-gray-900 flex-1">Tableau de bord</h2>
         <select className="input w-auto py-2" aria-label="Période" value={date} onChange={e => setDate(e.target.value)}>
